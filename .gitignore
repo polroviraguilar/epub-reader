@@ -13,3 +13,8 @@ dist/
 !samples/*.epub
 *.tsbuildinfo
 .wrangler/
+
+# Personal exports and downloaded project archives must stay outside Git.
+*.zip
+*.rar
+*.7z

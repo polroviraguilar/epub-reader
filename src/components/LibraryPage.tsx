@@ -12,6 +12,7 @@ import { BookEditorModal } from './BookEditorModal';
 import { BookRow } from './BookRow';
 import { CollectionManagerModal } from './CollectionManagerModal';
 import { Icon } from './Icon';
+import { CloudAccount } from './CloudAccount';
 import { Modal } from './Modal';
 import { ShortcutEditorModal } from './ShortcutEditorModal';
 
@@ -204,6 +205,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
       <header className="app-header folio-topbar">
         <div className="topbar-context"><span>El teu espai</span><Icon name="chevron-right" size={15}/><strong>Biblioteca</strong></div>
         <nav className="header-actions" aria-label="Accions principals">
+          <CloudAccount/>
           {installPrompt ? <button className="button button--ghost" type="button" onClick={() => void install()} title="Instal·la" aria-label="Instal·la"><Icon name="install" size={18}/><span>Instal·la</span></button> : null}
           <div className="library-tools" ref={toolsRef}>
             <button className="icon-button topbar-settings" type="button" onClick={() => setToolsOpen(v => !v)} aria-expanded={toolsOpen} aria-label="Eines de biblioteca" title="Eines"><Icon name="settings" size={21}/></button>

@@ -4,10 +4,17 @@
   "compatibility_date": "2026-12-15",
   "workers_dev": true,
   "d1_databases": [
-    { "binding": "DB", "database_name": "epub-reader-db", "database_id": "47db3b41-bd92-4799-941a-4507839eacfd" }
+    {
+      "binding": "DB",
+      "database_name": "epub-reader-db",
+      "database_id": "47db3b41-bd92-4799-941a-4507839eacfd",
+      "migrations_dir": "migrations"
+    }
   ],
   "vars": {
     "GOOGLE_CLIENT_ID": "528721034746-uvpt0utbc2agmhqp2mr6802srf7ecahq.apps.googleusercontent.com",
-    "GOOGLE_REDIRECT_URI": "https://epub-reader-api.proviraguilar.workers.dev/auth/google/callback"
-  }
+    "GOOGLE_REDIRECT_URI": "https://epub-reader-api.proviraguilar.workers.dev/auth/google/callback",
+    "FRONTEND_URLS": "https://polroviraguilar.github.io/epub-reader/,http://localhost:5173/,http://127.0.0.1:5173/"
+  },
+  "keep_vars": true
 }

@@ -348,3 +348,25 @@ kbd { color:var(--ink); background:#28282b; border-color:#ffffff25; }
 .reader-stage.is-scrolled .reader-paper .epub-viewer { inset:0; height:100%; }
 @media (max-width:1000px) and (min-width:761px) { .reader-toolbar { justify-content:flex-start; } }
 @media (max-width:760px) { .reader-toolbar { justify-content:safe center; } .reader-shell .focus-exit { opacity:.85; } }
+
+/* Folio phase 04 — account, same quiet editorial visual language. */
+.folio-account-button { position:relative; flex:0 0 auto; display:grid; place-items:center; width:42px; height:42px; border:1px solid var(--line-strong); border-radius:50%; color:var(--ink); background:#ffffff04; cursor:pointer; transition:background .18s,border-color .18s; }
+.folio-account-button:hover,.folio-account-button:focus-visible { background:#ffffff0c; border-color:#e8cf9970; }
+.folio-account-initial { font-size:.86rem; font-weight:650; color:#e8cf99; }
+.folio-account-button.is-connected { background:#e8cf9914; border-color:#e8cf9944; }
+.folio-account-dot { position:absolute; width:8px; height:8px; border-radius:100%; bottom:0; right:0; border:2px solid #111113; background:#b9d1a3; }
+.folio-account-panel { display:flex; flex-direction:column; align-items:center; text-align:center; gap:15px; padding:16px 8px 22px; max-width:440px; margin:auto; }
+.folio-account-emblem { display:grid; place-items:center; width:66px; height:66px; border:1px solid #e8cf993b; border-radius:20px; background:#e8cf990d; }
+.folio-account-panel h3 { margin:0; font-size:clamp(1.35rem,4vw,1.9rem); line-height:1.15; font-weight:550; letter-spacing:-.045em; overflow-wrap:anywhere; }
+.folio-account-panel p { margin:0; color:#aaa9a5; font-size:.87rem; line-height:1.6; }
+.folio-account-panel p.eyebrow { color:#e8cf99; font-size:.68rem; letter-spacing:.14em; }
+.folio-account-panel small { color:#858480; font-size:.7rem; line-height:1.5; }
+.folio-google-button { display:flex; align-items:center; justify-content:center; gap:12px; border:0; width:min(100%,300px); border-radius:8px; padding:13px 18px; color:#252525; background:#f7f5f0; font:inherit; font-weight:600; font-size:.88rem; cursor:pointer; transition:background .18s; }
+.folio-google-button:hover { background:#e8e4da; }
+.folio-google-button:disabled { opacity:.55; cursor:wait; }
+.folio-account-panel .folio-account-email { color:#d5d3cb; overflow-wrap:anywhere; }
+.folio-account-status { display:flex; align-items:center; gap:7px; color:#b9d1a3; font-size:.82rem; }
+.folio-account-panel .folio-account-notice { color:#f0d7a9; border:1px solid #e8cf9933; background:#e8cf9908; padding:10px 12px; border-radius:9px; }
+@media (max-width:760px) { .folio-account-button { width:38px; height:38px; } .folio-topbar .topbar-import { white-space:nowrap; } }
+@media (max-width:420px) { .folio-topbar .topbar-context { display:none; } .folio-topbar .header-actions { margin-left:auto; } }
+@media (prefers-reduced-motion:reduce) { .folio-account-button,.folio-google-button { transition:none; } }
