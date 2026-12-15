@@ -1,0 +1,139 @@
+1. Biblioteca
+Importar llibres en format EPUB.
+Importar diversos EPUB alhora.
+Arrossegar i deixar anar fitxers per afegir-los.
+Mostrar els llibres en format graella o llista.
+Mostrar:
+portada;
+títol;
+autor;
+percentatge llegit;
+estat de lectura.
+Obrir un llibre des de la biblioteca.
+Eliminar llibres.
+Cercar llibres per títol o autor.
+Ordenar per:
+títol;
+autor;
+data d’importació;
+última lectura;
+progrés.
+Classificar automàticament els llibres com:
+no començats;
+en lectura;
+acabats.
+Marcar llibres com a favorits.
+Crear col·leccions o etiquetes.
+Detectar EPUB duplicats.
+Editar manualment el títol, l’autor o la portada.
+2. Lector EPUB
+Obrir i renderitzar EPUB 2 i EPUB 3.
+Navegar a la pàgina anterior i següent.
+Navegar entre capítols.
+Mostrar l’índex del llibre.
+Escollir entre:
+vista paginada;
+desplaçament vertical continu.
+Mostrar el progrés de lectura.
+Mostrar el percentatge llegit.
+Anar a un percentatge concret del llibre.
+Tornar a l’última posició visitada.
+Recordar automàticament l’última posició de lectura.
+Mode de pantalla completa.
+Mode de concentració que oculta els controls.
+3. Punt de llibre
+
+Cada llibre tindrà un únic punt de llibre.
+
+Afegir el punt de llibre a la posició actual.
+Substituir el punt de llibre anterior quan se’n crea un de nou.
+Mostrar si la posició actual està marcada.
+Tornar directament al punt de llibre.
+Eliminar el punt de llibre.
+
+El punt de llibre manual seria independent de la posició de lectura automàtica. Així es podria recordar on vas deixar de llegir i, alhora, guardar una altra posició concreta.
+
+4. Personalització de la lectura
+Canviar la mida de la lletra.
+Canviar la tipografia.
+Ajustar l’interlineat.
+Ajustar els marges.
+Canviar l’alineació del text.
+Mode clar.
+Mode fosc.
+Mode sèpia.
+Guardar les preferències de lectura.
+Aplicar la configuració a tots els llibres o només al llibre actual.
+5. Lectura en veu alta
+Botó de Play/Pausa integrat dins del lector.
+Botó per aturar la lectura.
+Continuar la lectura des del punt on s’ha pausat.
+Llegir el text del capítol actual.
+Passar automàticament al fragment o capítol següent.
+Seleccionar la veu disponible.
+Ajustar la velocitat de lectura.
+Ajustar el volum.
+Opcionalment, ajustar el to de la veu.
+Mostrar el progrés de la narració.
+Guardar la posició de lectura de veu.
+Cursor de lectura
+Opció per activar o desactivar el cursor de lectura.
+Amb el cursor activat:
+ressaltar la paraula, frase o paràgraf que s’està llegint;
+desplaçar automàticament la vista;
+mantenir visible el fragment actual.
+Amb el cursor desactivat:
+reproduir la veu sense modificar visualment el text.
+
+També seria útil poder escollir entre ressaltar:
+
+la paraula actual;
+la frase actual;
+el paràgraf actual.
+6. Cerca i consulta
+Cercar paraules o frases dins del llibre.
+Veure totes les coincidències.
+Saltar entre resultats.
+Seleccionar text.
+Copiar fragments.
+Consultar una paraula en un diccionari.
+Traduir el text seleccionat.
+
+No s’inclouria la cerca a la Viquipèdia.
+
+7. Controls de teclat
+Fletxa dreta o Espai: pàgina següent.
+Fletxa esquerra: pàgina anterior.
+Fletxa amunt i Fletxa avall: desplaçament vertical.
+B: afegir, substituir o eliminar el punt de llibre.
+F: cercar dins del llibre.
+P: reproduir o pausar la lectura en veu alta.
+S: aturar la lectura en veu alta.
+C: activar o desactivar el cursor de lectura.
+M: obrir el menú de personalització.
+I: obrir l’índex.
+Esc: tancar menús o sortir del mode pantalla completa.
++ i -: augmentar o reduir la mida de la lletra.
+D: alternar entre mode clar, fosc i sèpia.
+Permetre personalitzar les dreceres.
+8. Estadístiques personals
+Temps total de lectura.
+Temps llegit durant el dia.
+Percentatge avançat en cada sessió.
+Historial de sessions de lectura.
+Data d’inici del llibre.
+Data de finalització.
+Nombre de llibres acabats.
+Ratxa de dies llegint.
+Temps escoltat amb la lectura en veu alta.
+9. Emmagatzematge i còpies de seguretat
+Guardar localment:
+els EPUB;
+el progrés de lectura;
+el punt de llibre;
+les preferències;
+les estadístiques.
+Exportar una còpia de seguretat.
+Importar una còpia de seguretat.
+Funcionar sense connexió.
+Possibilitat d’instal·lar-lo com a aplicació local.

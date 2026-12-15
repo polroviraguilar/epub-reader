@@ -1,0 +1,13 @@
+{
+  "name": "epub-reader-api",
+  "main": "index.js",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "d1_databases": [
+    { "binding": "DB", "database_name": "epub-reader-db", "database_id": "47db3b41-bd92-4799-941a-4507839eacfd" }
+  ],
+  "vars": {
+    "GOOGLE_CLIENT_ID": "528721034746-uvpt0utbc2agmhqp2mr6802srf7ecahq.apps.googleusercontent.com",
+    "GOOGLE_REDIRECT_URI": "https://epub-reader-api.proviraguilar.workers.dev/auth/google/callback"
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+.DS_Store
+*.log
+.vscode/
+
+dist/
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.epub
+*client_secret*.json
+!samples/*.epub
+*.tsbuildinfo
+.wrangler/

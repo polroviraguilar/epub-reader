@@ -1,0 +1,37 @@
+{
+  "name": "lector-epub-pwa",
+  "private": true,
+  "version": "3.1.0",
+  "description": "Lector EPUB local, instal·lable i sense servidor, amb biblioteca, narració, estadístiques i còpies de seguretat.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build && node scripts/precache.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --pretty false",
+    "check": "npm run typecheck && npm run build",
+    "local": "vite preview --host 127.0.0.1 --port 4173 --strictPort"
+  },
+  "dependencies": {
+    "dexie": "^4.4.4",
+    "dexie-react-hooks": "^4.4.0",
+    "epubjs": "^0.3.93",
+    "jszip": "^3.10.1",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.4",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "overrides": {
+    "@xmldom/xmldom": "0.8.13"
+  }
+}
