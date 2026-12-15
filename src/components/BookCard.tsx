@@ -29,6 +29,7 @@ export function BookCard({ book, onOpen, onToggleFavorite, onEdit, onDelete }: B
       <button className="book-card__open" type="button" onClick={onOpen} aria-label={`Obre ${book.title}`}>
         <BookCover blob={book.coverBlob} title={book.title}/>
         <span className="card-play" aria-hidden="true"><Icon name="book" size={19}/></span>
+        {book.cloudSynced && book.fileBlob.size === 0 && <span className="cover-cloud" title="Disponible al núvol · Descarrega en obrir"><Icon name="download" size={15}/></span>}
         {book.status === 'finished' && <span className="cover-finished" title="Acabat"><Icon name="check" size={15}/></span>}
       </button>
       <div className="book-card__body">

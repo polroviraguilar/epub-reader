@@ -1,3 +1,4 @@
+import { libraryRoute } from './library.js';
 // Folio phase 04: private single-account OAuth, without third-party cookies.
 // Public source: no client secret, allowed email, encryption key or tokens here.
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -192,6 +193,7 @@ export default {
         if (current) await env.DB.prepare('DELETE FROM auth_sessions WHERE token_hash=?').bind(current.hash).run();
         return json({ ok: true }, 200, origin);
       }
+      if (url.pathname.startsWith('/library/')) return await libraryRoute(request, env, url, origin, await session(request, env), json, headers);
       return json({ error: 'not_found' }, 404, origin);
     } catch {
       // Do not log request URLs, headers, provider responses or tokens.

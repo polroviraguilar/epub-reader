@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { beginGoogleLogin, endCloudSession, initializeAuth, type CloudState } from '../cloud/auth';
+import { beginGoogleLogin, endCloudSession, initializeAuth, CLOUD_AUTH_EVENT, type CloudState } from '../cloud/auth';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 
@@ -21,7 +21,8 @@ export function CloudAccount() {
     refresh();
     window.addEventListener('online', refresh);
     window.addEventListener('storage', refresh);
-    return () => { active = false; window.removeEventListener('online', refresh); window.removeEventListener('storage', refresh); };
+    window.addEventListener(CLOUD_AUTH_EVENT, refresh);
+    return () => { active = false; window.removeEventListener('online', refresh); window.removeEventListener('storage', refresh); window.removeEventListener(CLOUD_AUTH_EVENT, refresh); };
   }, []);
   const act = async (action: 'login' | 'logout') => {
     setBusy(true); setError('');
@@ -45,11 +46,11 @@ export function CloudAccount() {
         {state.kind === 'signed-in' ? <>
           <h3>{state.user.name}</h3><p className="folio-account-email">{state.user.email}</p>
           <div className="folio-account-status"><Icon name="check" size={17}/> Sessió verificada amb Google</div>
-          <p>Compte connectat. La sincronització de llibres i estadístiques encara no està disponible en aquesta fase.</p>
+          <p>La biblioteca es sincronitza automàticament. Els EPUB es descarreguen quan els obres. El progrés i les estadístiques encara són locals.</p>
           <button type="button" className="button button--secondary" disabled={busy} onClick={() => void act('logout')}>{busy ? 'Tancant…' : 'Tanca la sessió'}</button>
         </> : state.kind === 'checking' ? <><h3>Verificant la sessió…</h3><p>Connectant amb el servidor de Folio.</p></> : <>
           <h3>La teva biblioteca. A tot arreu.</h3>
-          <p>Inicia sessió amb el compte de Google autoritzat per preparar l’accés privat al núvol. Pots seguir utilitzant la biblioteca local sense iniciar sessió.</p>
+          <p>Inicia sessió amb el compte de Google autoritzat per sincronitzar la biblioteca privada al núvol. Pots seguir utilitzant la biblioteca local sense iniciar sessió.</p>
           {state.kind === 'offline' && <p className="folio-account-notice">{state.message}</p>}
           {state.kind === 'signed-out' && state.message && <p className="folio-account-notice" role="status">{state.message}</p>}
           <button type="button" className="folio-google-button" disabled={busy} onClick={() => void act('login')}><GoogleMark/>{busy ? 'Connectant…' : 'Continua amb Google'}</button>

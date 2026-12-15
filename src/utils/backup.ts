@@ -8,6 +8,7 @@ import type {
   ReadingSession
 } from '../types';
 import { createId } from './id';
+import { ensureLocalEpub } from '../cloud/library';
 
 interface BackupBook extends Omit<BookRecord, 'fileBlob' | 'coverBlob'> {
   epubPath: string;
@@ -38,6 +39,10 @@ export interface BackupImportSummary {
 }
 
 export async function exportBackup(): Promise<Blob> {
+  // A complete backup must never silently contain zero-byte cloud placeholders.
+  for (const book of await db.books.toArray()) {
+    if (book.fileBlob.size === 0) await ensureLocalEpub(book.id);
+  }
   const [books, collections, settings, bookSettings, sessions] = await Promise.all([
     db.books.toArray(),
     db.collections.toArray(),
@@ -50,7 +55,8 @@ export async function exportBackup(): Promise<Blob> {
   const backupBooks: BackupBook[] = [];
 
   for (const book of books) {
-    const { fileBlob, coverBlob, ...metadata } = book;
+    const { fileBlob, coverBlob, cloudSynced: _cloudSynced, ...metadata } = book;
+    if (!fileBlob.size) throw new Error(`Falta descarregar ${book.title}.`);
     const epubPath = `books/${book.id}.epub`;
     zip.file(epubPath, fileBlob);
     let coverPath: string | undefined;
@@ -181,6 +187,7 @@ export async function importBackup(file: File): Promise<BackupImportSummary> {
           coverPath: _coverPath,
           id: backupId,
           hash: backupHash,
+          cloudSynced: _cloudSynced,
           ...metadata
         } = backup;
 
@@ -188,7 +195,8 @@ export async function importBackup(file: File): Promise<BackupImportSummary> {
           await db.books.update(duplicate.id, {
             ...metadata,
             collectionIds: mappedCollectionIds,
-            coverBlob
+            coverBlob,
+            ...(duplicate.fileBlob.size === 0 ? {fileBlob: new Blob([fileBlob], {type: 'application/epub+zip'})} : {})
           });
           bookIdMap.set(backupId, duplicate.id);
           summary.duplicateBooks += 1;

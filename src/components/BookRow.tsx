@@ -21,7 +21,7 @@ export function BookRow({ book, onOpen, onToggleFavorite, onEdit, onDelete }: Bo
       </button>
       <div className="book-row__title">
         <button className="book-title-button" type="button" onClick={onOpen}>{book.title}</button>
-        <span>{book.author}</span>
+        <span>{book.author}{book.cloudSynced && book.fileBlob.size === 0 ? ' · Al núvol' : ''}</span>
       </div>
       <div className="book-row__progress">
         <ProgressBar value={book.progress} label={`${Math.round(book.progress * 100)}%`} compact />

@@ -35,7 +35,7 @@ export function BackupModal({ open, onClose, onMessage }: BackupModalProps) {
       onMessage('S’ha exportat la còpia de seguretat.');
     } catch (error) {
       console.error(error);
-      onMessage('No s’ha pogut exportar la còpia.', 'error');
+      onMessage(error instanceof Error ? error.message : 'No s’ha pogut exportar la còpia.', 'error');
     } finally {
       setBusy(false);
     }
@@ -78,7 +78,7 @@ export function BackupModal({ open, onClose, onMessage }: BackupModalProps) {
         <section className="settings-card">
           <Icon name="download" size={28} />
           <h3>Exporta una còpia</h3>
-          <p>Inclou els EPUB, portades, progrés, punts de llibre, preferències, col·leccions i estadístiques.</p>
+          <p>Inclou els EPUB, portades, progrés, punts de llibre, preferències, col·leccions i estadístiques. Si algun llibre només és al núvol, es descarregarà abans d’exportar.</p>
           <button className="button button--primary" type="button" onClick={() => void exportData()} disabled={busy}>
             Exporta el fitxer ZIP
           </button>

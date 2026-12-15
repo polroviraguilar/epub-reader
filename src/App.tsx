@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LibraryPage } from './components/LibraryPage';
-import { ReaderPage } from './components/ReaderPage';
+import { BookAccess } from './components/BookAccess';
 import { StatsPage } from './components/StatsPage';
 import { ToastHost } from './components/ToastHost';
 import type { ToastMessage } from './types';
@@ -64,7 +64,7 @@ export default function App() {
   return (
     <>
       {bookId ? (
-        <ReaderPage key={bookId} bookId={bookId} onBack={backToLibrary} addToast={addToast} />
+        <BookAccess key={bookId} bookId={bookId} onBack={backToLibrary} addToast={addToast} />
       ) : screen === 'stats' ? (
         <StatsPage onBack={backToLibrary} onOpenBook={openBook} />
       ) : (

@@ -370,3 +370,20 @@ kbd { color:var(--ink); background:#28282b; border-color:#ffffff25; }
 @media (max-width:760px) { .folio-account-button { width:38px; height:38px; } .folio-topbar .topbar-import { white-space:nowrap; } }
 @media (max-width:420px) { .folio-topbar .topbar-context { display:none; } .folio-topbar .header-actions { margin-left:auto; } }
 @media (prefers-reduced-motion:reduce) { .folio-account-button,.folio-google-button { transition:none; } }
+
+/* Phase 05: discreet cloud affordances in the existing Folio identity. */
+.cover-cloud {position:absolute;top:9px;left:9px;width:28px;height:28px;display:grid;place-items:center;color:#e8cf99;background:#171719eb;border:1px solid #e8cf9930;border-radius:50%;}
+.folio-sync-status {display:inline-flex;align-items:center;gap:7px;min-width:0;background:transparent;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left;}
+.folio-sync-status:not(:disabled):hover {color:#e8cf99;}
+.folio-sync-indicator {display:inline-block;width:6px;height:6px;flex:none;border-radius:50%;background:#777773;}
+.folio-sync-status--ready .folio-sync-indicator {background:#9abd9a;}
+.folio-sync-status--pending .folio-sync-indicator,.folio-sync-status--error .folio-sync-indicator {background:#e8cf99;}
+.folio-sync-indicator.is-busy {background:#e8cf99;animation:folio-sync-breathe 1.1s ease-in-out infinite alternate;}
+.folio-download-screen {min-height:100dvh;background:#111113;color:#f3f0e9;display:grid;place-items:center;padding:24px;}
+.folio-download-box {max-width:440px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;}
+.folio-download-box h1 {font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.15;letter-spacing:-.04em;margin:0;}
+.folio-download-box p {color:#aaa9a5;margin:0;}
+.folio-download-spinner {width:28px;height:28px;border:2px solid #e8cf992b;border-top-color:#e8cf99;border-radius:50%;animation:folio-sync-spin .9s linear infinite;}
+@keyframes folio-sync-breathe {from {opacity:.35}to {opacity:1}}
+@keyframes folio-sync-spin {to {transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce) {.folio-download-spinner,.folio-sync-indicator.is-busy {animation:none;}}

@@ -31,6 +31,11 @@ export async function importEpubFiles(
       const hash = await sha256(buffer);
       const duplicate = await db.books.where('hash').equals(hash).first();
       if (duplicate) {
+        if (duplicate.fileBlob.size === 0) {
+          await db.books.update(duplicate.id, {fileBlob: new Blob([buffer], {type: 'application/epub+zip'}), fileSize: file.size});
+          summary.imported += 1;
+          continue;
+        }
         summary.duplicates.push(file.name);
         continue;
       }

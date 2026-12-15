@@ -20,6 +20,8 @@ export interface BookRecord {
   fileName: string;
   fileBlob: Blob;
   fileSize: number;
+  /** Confirmed in the private cloud catalogue; no effect on reading metadata. */
+  cloudSynced?: boolean;
   coverBlob?: Blob;
   title: string;
   author: string;

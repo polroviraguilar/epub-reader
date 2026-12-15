@@ -58,6 +58,28 @@ function getSaved(): CloudSession | null {
   return null;
 }
 function save(session: CloudSession) { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); }
+export const CLOUD_AUTH_EVENT = 'folio-auth-changed';
+export function hasCloudSession(): boolean { try { return Boolean(getSaved()); } catch { return false; } }
+export class CloudApiError extends Error { constructor(public code: string, public status: number) { super(code); } }
+export async function cloudFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  const saved = getSaved();
+  if (!saved) throw new CloudApiError('unauthorized', 401);
+  if (!path.startsWith('/library/')) throw new Error('Invalid API path');
+  const headers = new Headers(options.headers); headers.set('Authorization', `Bearer ${saved.token}`);
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 120_000);
+  try {
+    const response = await fetch(`${API}${path}`, { ...options, headers, credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      if (response.status === 401 && getSaved()?.token === saved.token) { localStorage.removeItem(SESSION_KEY); window.dispatchEvent(new Event(CLOUD_AUTH_EVENT)); }
+      throw new CloudApiError(typeof data?.error === 'string' ? data.error : 'library_unavailable', response.status);
+    }
+    // Do not continue writing cloud data after a logout/account change.
+    if (getSaved()?.token !== saved.token) throw new CloudApiError('unauthorized', 401);
+    return response;
+  } finally { window.clearTimeout(timer); }
+}
 function cleanCallback() { history.replaceState(null, '', `${location.pathname}${location.search}#/library`); }
 async function initializeImpl(): Promise<CloudState> {
   try {
@@ -80,6 +102,7 @@ async function initializeImpl(): Promise<CloudState> {
         const s = await request<CloudSession>('/auth/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, verifier }) });
         if (!validSession(s)) throw new Error('Bad session');
         save(s);
+        window.dispatchEvent(new Event(CLOUD_AUTH_EVENT));
         return { kind: 'signed-in', user: s.user, expiresAt: s.expiresAt };
       } catch (error) { return { kind: 'signed-out', message: friendly(error) }; }
     }
@@ -128,6 +151,6 @@ export async function endCloudSession(): Promise<void> {
   if (!saved) return;
   try {
     await request('/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${saved.token}` } });
-    if (getSaved()?.token === saved.token) localStorage.removeItem(SESSION_KEY);
+    if (getSaved()?.token === saved.token) { localStorage.removeItem(SESSION_KEY); window.dispatchEvent(new Event(CLOUD_AUTH_EVENT)); }
   } catch { throw new Error('No s’ha pogut tancar la sessió al servidor. Torna-ho a provar amb connexió.'); }
 }

@@ -13,6 +13,8 @@ import { BookRow } from './BookRow';
 import { CollectionManagerModal } from './CollectionManagerModal';
 import { Icon } from './Icon';
 import { CloudAccount } from './CloudAccount';
+import { hasCloudSession } from '../cloud/auth';
+import { useLibrarySync } from '../cloud/useLibrarySync';
 import { Modal } from './Modal';
 import { ShortcutEditorModal } from './ShortcutEditorModal';
 
@@ -30,6 +32,7 @@ interface LibraryPageProps {
 type StatusFilter = 'all' | ReadingStatus;
 
 export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPageProps) {
+  const sync = useLibrarySync();
   const books = useLiveQuery(() => db.books.toArray(), [], []);
   const collections = useLiveQuery(() => db.collections.orderBy('name').toArray(), [], []);
   const settings = useLiveQuery(async () => (await db.settings.get('global')) ?? ensureAppSettings(), []);
@@ -117,6 +120,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
       setImportState({ completed, total, fileName });
     });
     setImportState(undefined);
+    sync.refresh();
 
     if (summary.imported > 0) {
       addToast(`${summary.imported} ${summary.imported === 1 ? 'llibre importat' : 'llibres importats'}.`);
@@ -137,6 +141,10 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
 
   const deleteBook = async () => {
     if (!deletingBook) return;
+    if (deletingBook.cloudSynced || hasCloudSession() || sync.busy) {
+      addToast('L’eliminació de llibres al núvol es protegirà fins que el progrés i les estadístiques estiguin sincronitzats.', 'warning');
+      setDeletingBook(undefined); return;
+    }
     await db.transaction('rw', [db.books, db.bookSettings, db.sessions], async () => {
       await db.books.delete(deletingBook.id);
       await db.bookSettings.delete(deletingBook.id);
@@ -200,7 +208,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
           {collections.map(c => <button key={c.id} type="button" className={`rail-link${collectionFilter === c.id ? ' is-active' : ''}`} onClick={() => {setCollectionFilter(c.id);setStatusFilter('all');setFavoritesOnly(false);setQuery('');}}><Icon name="folder" size={18}/><span>{c.name}</span></button>)}
           {collections.length === 0 && <button className="rail-link rail-empty" type="button" onClick={() => setCollectionsOpen(true)}><Icon name="plus" size={17}/><span>Nova col·lecció</span></button>}
         </div>
-        <div className="rail-foot"><span className="rail-dot"/><div><strong>Biblioteca privada</strong><small>Mode local · V3</small></div></div>
+        <div className="rail-foot"><span className="rail-dot"/><div><strong>Biblioteca privada</strong><small>{sync.busy ? 'Sincronitzant…' : sync.result.kind === 'local' ? 'Mode local · V3' : sync.result.kind === 'ready' ? 'Biblioteca al núvol' : sync.result.kind === 'offline' ? 'Sense connexió' : 'Sincronització pendent'}</small></div></div>
       </aside>
       <header className="app-header folio-topbar">
         <div className="topbar-context"><span>El teu espai</span><Icon name="chevron-right" size={15}/><strong>Biblioteca</strong></div>
@@ -213,6 +221,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
               <button type="button" onClick={() => {setToolsOpen(false); setCollectionsOpen(true);}}><Icon name="folder"/> Col·leccions</button>
               <button type="button" onClick={() => {setToolsOpen(false); setShortcutsOpen(true);}}><Icon name="settings"/> Dreceres</button>
               <button type="button" onClick={() => {setToolsOpen(false); setBackupOpen(true);}}><Icon name="download"/> Còpia de seguretat</button>
+              <button type="button" disabled={sync.busy} onClick={() => {setToolsOpen(false);sync.refresh();}}><Icon name="upload"/> Sincronitza ara</button>
             </div>}
           </div>
           <button className="button button--primary topbar-import" type="button" onClick={() => inputRef.current?.click()}><Icon name="plus" size={21}/> <span>Importa EPUB</span></button>
@@ -348,7 +357,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
 
       <footer className="app-footer">
         <span>folio. · Lector EPUB V3</span>
-        <span>Les dades es desen en aquest dispositiu</span>
+        <button type="button" className={`folio-sync-status folio-sync-status--${sync.result.kind}`} onClick={sync.refresh} disabled={sync.busy} title="Sincronitza ara" aria-live="polite"><span className={sync.busy?'folio-sync-indicator is-busy':'folio-sync-indicator'}/>{sync.busy?'Sincronitzant la biblioteca…':sync.result.message}</button>
         <span>{books.length > 0 ? `Última importació: ${formatDate(Math.max(...books.map((book) => book.importedAt)))}` : 'Preparat per funcionar sense connexió'}</span>
       </footer>
 
@@ -379,7 +388,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
         onClose={() => setCollectionsOpen(false)}
         onMessage={(message) => addToast(message)}
       />
-      <BackupModal open={backupOpen} onClose={() => setBackupOpen(false)} onMessage={addToast} />
+      <BackupModal open={backupOpen} onClose={() => {setBackupOpen(false);sync.refresh();}} onMessage={addToast} />
       {settings ? (
         <ShortcutEditorModal
           open={shortcutsOpen}
@@ -399,7 +408,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
           </>
         }
       >
-        <p>Vols eliminar <strong>{deletingBook?.title}</strong>? També s’eliminaran el progrés, el punt de llibre, les preferències pròpies i les estadístiques d’aquest llibre.</p>
+        <p>Vols eliminar <strong>{deletingBook?.title}</strong>? També s’eliminaran el progrés, el punt de llibre, les preferències pròpies i les estadístiques d’aquest llibre. Si està sincronitzat o tens una sessió al núvol, l’eliminació està temporalment protegida.</p>
       </Modal>
     </div>
   );
