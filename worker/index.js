@@ -111,7 +111,7 @@ async function callback(url, env) {
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: env.GOOGLE_REDIRECT_URI, code_verifier: flow.google_verifier }),
-      redirect: 'error',
+      redirect: 'manual',
     });
     if (!tokenResponse.ok) return fail('google_token');
     const tokens = await tokenResponse.json();
@@ -119,7 +119,7 @@ async function callback(url, env) {
     // Google userinfo is retrieved directly over HTTPS with the access token obtained
     // by this confidential client's code exchange. No unverified browser claims.
     const infoResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
-      headers: { Authorization: `Bearer ${tokens.access_token}` }, redirect: 'error',
+      headers: { Authorization: `Bearer ${tokens.access_token}` }, redirect: 'manual',
     });
     if (!infoResponse.ok) return fail('google_identity');
     const user = await infoResponse.json();
