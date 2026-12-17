@@ -67,7 +67,7 @@ export async function cloudFetch(path: string, options: RequestInit = {}): Promi
   if (!path.startsWith('/library/')) throw new Error('Invalid API path');
   const headers = new Headers(options.headers); headers.set('Authorization', `Bearer ${saved.token}`);
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 120_000);
+  const timer = window.setTimeout(() => controller.abort(), /(?:\/progress)(?:\?|$)/.test(path) ? 8_000 : 120_000);
   try {
     const response = await fetch(`${API}${path}`, { ...options, headers, credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal });
     if (!response.ok) {

@@ -5,6 +5,8 @@ import { db, ensureAppSettings } from '../db';
 import { DEFAULT_SHORTCUTS } from '../defaultSettings';
 import { mergeReaderPreferences } from '../utils/preferences';
 import { createId } from '../utils/id';
+import { amendReadingPosition, newProgressStamp, observeProgressStamps, saveNarrationPosition, saveReadingPosition } from '../cloud/progress';
+import { shouldPersistRelocation } from '../cloud/progressModel';
 import {
   buildNarrationBlocks,
   clearNarrationHighlight,
@@ -16,6 +18,7 @@ import type {
   AppSettings,
   BookRecord,
   PreferenceScope,
+  ProgressStamp,
   ReaderPreferences,
   SearchResult,
   ShortcutAction,
@@ -162,9 +165,9 @@ export function ReaderPage({ bookId, onBack, addToast }: ReaderPageProps) {
   const positionSaveTimer = useRef<number | undefined>(undefined);
   const narrationSaveTimer = useRef<number | undefined>(undefined);
   const searchHighlightRef = useRef<string | undefined>(undefined);
-  const startedAtRef = useRef<number | undefined>(undefined);
-  const finishedAtRef = useRef<number | undefined>(undefined);
-  const finishCandidateSinceRef = useRef<number | undefined>(undefined);
+  const navigationUntilRef = useRef(0);
+  const narrationPendingRef = useRef<(() => void) | undefined>(undefined);
+  const markNavigation = () => { navigationUntilRef.current = Date.now() + 6_000; };
   const ttsStateRef = useRef<TtsState>('idle');
   const ttsBlocksRef = useRef<NarrationBlock[]>([]);
   const ttsHrefRef = useRef<string | undefined>(undefined);
@@ -402,7 +405,7 @@ const animateNarrationScroll = (
   useEffect(() => {
     preferencesRef.current = preferences;
     const rendition = renditionRef.current;
-    if (rendition) applyReaderPreferences(rendition, preferences);
+    if (rendition) { navigationUntilRef.current = 0; applyReaderPreferences(rendition, preferences); }
     if (!preferences.cursorEnabled) {
       const content = currentContents(renditionRef.current, currentHrefRef.current);
       clearNarrationHighlight(content?.document);
@@ -474,14 +477,36 @@ const animateNarrationScroll = (
     let resizeTimer: number | undefined;
     setLoadingMessage('Obrint el llibre…');
     setReaderError(undefined);
-    finishCandidateSinceRef.current = undefined;
+    navigationUntilRef.current = 0;
+    const inputEvents = new AbortController();
     const viewer = viewerRef.current;
     viewer.innerHTML = '';
+    const noteInput = () => markNavigation();
+    const noteScrollKey = (event: Event) => {
+      if (['PageUp','PageDown','ArrowUp','ArrowDown','Home','End',' '].includes((event as KeyboardEvent).key)) markNavigation();
+    };
+    const listenerOptions = {capture:true, passive:true, signal:inputEvents.signal};
+    viewer.addEventListener('wheel',noteInput,listenerOptions);
+    viewer.addEventListener('touchmove',noteInput,listenerOptions);
+    viewer.addEventListener('pointerdown',noteInput,listenerOptions);
+    const boundDocuments = new WeakSet<Document>();
 
     const initialize = async () => {
       try {
         const stored = await db.books.get(bookId);
         if (!stored || cancelled) return;
+        // Observe the state pulled before opening so new local actions sort
+        // after any known winner, even if the device clock is slightly behind.
+        try {observeProgressStamps(stored);} catch { /* Older invalid metadata must not prevent opening the EPUB. */ }
+        let firstRelocation = true;
+        let lastAction: {cfi:string;stamp:ProgressStamp}|undefined;
+        const saveFailure = () => addToast('No s’ha pogut desar el punt de lectura al dispositiu.','error');
+        const confirmFinish = (action:{cfi:string;stamp:ProgressStamp}) => {
+          window.clearTimeout(positionSaveTimer.current);
+          positionSaveTimer.current = window.setTimeout(() => {
+            if(!cancelled && currentCfiRef.current===action.cfi && progressRef.current>=0.995) void amendReadingPosition(bookId,action.cfi,action.stamp,{finished:true}).catch(saveFailure);
+          },1_500);
+        };
 
         const storedProgress = clamp(Number.isFinite(stored.progress) ? stored.progress : 0);
         progressRef.current = storedProgress;
@@ -557,6 +582,7 @@ resizeObserver =
         }
 
         try {
+          navigationUntilRef.current = 0;
           rendition.resize(
             width,
             height
@@ -574,7 +600,11 @@ resizeObserver.observe(viewer);
 
         const relocatedHandler = (location: any) => {
           if (!location?.start?.cfi) return;
+          if(cancelled)return;
           const cfi = location.start.cfi as string;
+          const previousCfi = currentCfiRef.current;
+          const isFirst = firstRelocation;
+          firstRelocation = false;
           const href = (location.start.href ?? '') as string;
           const reportedProgress = Number(location.start.percentage);
           let nextProgress = Number.isFinite(reportedProgress)
@@ -611,42 +641,17 @@ resizeObserver.observe(viewer);
             setTtsProgress(0);
           }
 
-          if (nextProgress >= 0.995) {
-            finishCandidateSinceRef.current ??= Date.now();
-          } else {
-            finishCandidateSinceRef.current = undefined;
-          }
-
+          // EPUB.js also relocates when a saved CFI is restored or a layout
+          // changes. These are not new reading actions on another device.
+          if(!shouldPersistRelocation({first:isFirst,untouched:!stored.currentCfi&&!stored.startedAt&&stored.status==='not-started',userNavigation:navigationUntilRef.current>=Date.now(),visible:!document.hidden,changedCfi:previousCfi!==cfi}))return;
           window.clearTimeout(positionSaveTimer.current);
-          const persistPosition = () => {
-            const liveProgress = progressRef.current;
-            const liveCfi = currentCfiRef.current;
-            if (!liveCfi) return;
-
-            if (liveProgress >= 0.995) {
-              const candidateSince = finishCandidateSinceRef.current ?? Date.now();
-              finishCandidateSinceRef.current = candidateSince;
-              const remainingConfirmationMs = 1_500 - (Date.now() - candidateSince);
-              if (remainingConfirmationMs > 0) {
-                positionSaveTimer.current = window.setTimeout(persistPosition, remainingConfirmationMs);
-                return;
-              }
-            }
-
-            const now = Date.now();
-            const status = liveProgress >= 0.995 ? 'finished' : 'reading';
-            if (!startedAtRef.current) startedAtRef.current = stored.startedAt ?? now;
-            if (status === 'finished' && !finishedAtRef.current) finishedAtRef.current = stored.finishedAt ?? now;
-            void db.books.update(bookId, {
-              currentCfi: liveCfi,
-              progress: liveProgress,
-              status,
-              lastReadAt: now,
-              startedAt: startedAtRef.current,
-              finishedAt: finishedAtRef.current
-            });
-          };
-          positionSaveTimer.current = window.setTimeout(persistPosition, 450);
+          const action = {cfi,stamp:newProgressStamp()};
+          lastAction=action;
+          // Persist immediately in IndexedDB. Network uploads are throttled
+          // separately, so closing the reader does not lose a page to a timer.
+          // Keep the original finish confirmation for the end of the book.
+          void saveReadingPosition(bookId,cfi,nextProgress,action.stamp,nextProgress>=0.995&&Boolean(stored.finishedAt)).catch(saveFailure);
+          if(nextProgress>=0.995)confirmFinish(action);
         };
 
         rendition.on('relocated', relocatedHandler);
@@ -655,6 +660,7 @@ resizeObserver.observe(viewer);
           if (text) setSelectedText(text);
         });
         rendition.on('click', (event: MouseEvent, contents: any) => {
+        if ((event.target as Element | null)?.closest?.('a[href]')) markNavigation();
         /*
         * Només reaccionem al botó principal del ratolí.
         * Així evitem problemes amb el clic dret.
@@ -796,18 +802,18 @@ resizeObserver.observe(viewer);
         }
       });
         rendition.on('keyup', (event: KeyboardEvent) => keyboardHandlerRef.current(event));
-        rendition.on('rendered', () => applyReaderPreferences(rendition, preferencesRef.current));
-
-        const now = Date.now();
-        startedAtRef.current = stored.startedAt ?? now;
-        finishedAtRef.current = stored.finishedAt;
-        await db.books.update(bookId, {
-          startedAt: startedAtRef.current,
-          status: stored.progress >= 0.995 ? 'finished' : 'reading',
-          lastReadAt: now
+        rendition.on('rendered', (_section: unknown, view: any) => {
+          applyReaderPreferences(rendition, preferencesRef.current);
+          const doc = view?.contents?.document as Document | undefined;
+          if(doc&&!boundDocuments.has(doc)){
+            boundDocuments.add(doc);
+            doc.addEventListener('wheel',noteInput,listenerOptions);
+            doc.addEventListener('touchmove',noteInput,listenerOptions);
+            doc.addEventListener('keydown',noteScrollKey,listenerOptions);
+          }
         });
 
-        const target = currentCfiRef.current ?? stored.currentCfi;
+        const target = currentCfiRef.current ?? stored.currentCfi ?? (locationsReadyRef.current&&storedProgress>0 ? epubBook.locations.cfiFromPercentage(storedProgress) : undefined);
         setLoadingMessage('Renderitzant el contingut…');
         await rendition.display(target);
         if (cancelled) return;
@@ -826,6 +832,10 @@ resizeObserver.observe(viewer);
                 setLocationsReady(true);
                 await db.books.update(bookId, { locations: epubBook.locations.save() });
 
+                if(!lastAction&&!stored.currentCfi&&storedProgress>0){
+                  const fallback=epubBook.locations.cfiFromPercentage(storedProgress);
+                  if(fallback){navigationUntilRef.current=0;await rendition.display(fallback);if(cancelled)return;}
+                }
                 const liveCfi = currentCfiRef.current ?? stored.currentCfi;
                 if (!liveCfi) return;
 
@@ -836,7 +846,12 @@ resizeObserver.observe(viewer);
                 progressRef.current = normalizedProgress;
                 setProgress(normalizedProgress);
                 setSeekPercent(Math.round(normalizedProgress * 100));
-                await db.books.update(bookId, { progress: normalizedProgress });
+                // Recompute only the last local event at its original time.
+                // Merely generating a map must not supersede another device.
+                if(lastAction?.cfi===liveCfi){
+                  await amendReadingPosition(bookId,liveCfi,lastAction.stamp,{progress:normalizedProgress});
+                  if(normalizedProgress>=0.995)confirmFinish(lastAction);
+                }
               } catch (error) {
                 console.warn('No s’ha pogut generar el mapa de progrés de l’EPUB.', error);
               }
@@ -856,6 +871,7 @@ resizeObserver.observe(viewer);
 
     return () => {
       cancelled = true;
+      inputEvents.abort();
       cancelNarrationScrollAnimation();
       resizeObserver?.disconnect();
       window.clearTimeout(resizeTimer);
@@ -908,8 +924,8 @@ resizeObserver.observe(viewer);
     setPanel((current) => (current === nextPanel ? null : nextPanel));
   };
 
-  const nextPage = () => void renditionRef.current?.next();
-  const previousPage = () => void renditionRef.current?.prev();
+  const nextPage = () => {markNavigation();void renditionRef.current?.next();};
+  const previousPage = () => {markNavigation();void renditionRef.current?.prev();};
 
 const scrollVertically = (
   direction: -1 | 1
@@ -926,6 +942,7 @@ const scrollVertically = (
    * sobre l’autoscroll de la narració.
    */
   cancelNarrationScrollAnimation();
+  markNavigation();
 
   const rendition =
     renditionRef.current as any;
@@ -970,7 +987,7 @@ const scrollVertically = (
     if (!book || !rendition) return;
     const section = book.spine.get(currentHrefRef.current);
     const target = direction === 'next' ? section?.next?.() : section?.prev?.();
-    if (target?.href) await rendition.display(target.href);
+    if (target?.href) {markNavigation();await rendition.display(target.href);}
   };
 
   const goToPercentage = async (percentage: number) => {
@@ -983,7 +1000,7 @@ const scrollVertically = (
     }
     const value = clamp(percentage / 100);
     const cfi = book.locations.cfiFromPercentage(value);
-    if (cfi) await rendition.display(cfi);
+    if (cfi) {markNavigation();await rendition.display(cfi);}
   };
 
   const toggleBookmark = async () => {
@@ -998,7 +1015,7 @@ const scrollVertically = (
   };
 
   const goToBookmark = async () => {
-    if (record?.bookmarkCfi) await renditionRef.current?.display(record.bookmarkCfi);
+    if (record?.bookmarkCfi) {markNavigation();await renditionRef.current?.display(record.bookmarkCfi);}
   };
 
   const performSearch = async () => {
@@ -1049,6 +1066,7 @@ const scrollVertically = (
         // La vista anterior pot haver estat descarregada.
       }
     }
+    markNavigation();
     await rendition.display(result.cfi);
     try {
       rendition.annotations.highlight(
@@ -1072,20 +1090,21 @@ const scrollVertically = (
     if (result) void selectSearchResult(result, next);
   };
 
-  const persistNarrationPosition = (immediate = false) => {
+  const flushNarrationPosition = () => {
     window.clearTimeout(narrationSaveTimer.current);
-    const save = () => {
-      void db.books.update(bookId, {
-        narrationPosition: {
-          href: ttsHrefRef.current,
-          blockIndex: ttsBlockIndexRef.current,
-          charIndex: ttsCharIndexRef.current,
-          savedAt: Date.now()
-        }
-      });
-    };
-    if (immediate) save();
-    else narrationSaveTimer.current = window.setTimeout(save, 500);
+    narrationSaveTimer.current=undefined;
+    const pending=narrationPendingRef.current;
+    narrationPendingRef.current=undefined;
+    pending?.();
+  };
+  const persistNarrationPosition = (immediate = false) => {
+    if(!ttsHrefRef.current||!ttsBlocksRef.current.length)return;
+    const stamp=newProgressStamp();
+    const position={href:ttsHrefRef.current,blockIndex:ttsBlockIndexRef.current,charIndex:ttsCharIndexRef.current,savedAt:stamp.at};
+    narrationPendingRef.current=()=>{void saveNarrationPosition(bookId,position,stamp).catch(()=>addToast('No s’ha pogut desar el punt de narració.','error'));};
+    // Throttle rather than repeatedly postponing every speech boundary.
+    if(immediate)flushNarrationPosition();
+    else if(narrationSaveTimer.current===undefined)narrationSaveTimer.current=window.setTimeout(flushNarrationPosition,500);
   };
 
   const setNarrationState = (next: TtsState) => {
@@ -1204,6 +1223,7 @@ const keepNarrationBlockVisible = async (
      * per evitar salts forts.
      */
     if (!container || !frameElement) {
+      markNavigation();
       block.element.scrollIntoView({
         block: 'nearest',
         inline: 'nearest',
@@ -1283,6 +1303,7 @@ const keepNarrationBlockVisible = async (
       )
     );
 
+    markNavigation();
     animateNarrationScroll(
       container,
       targetScrollTop
@@ -1305,6 +1326,7 @@ const keepNarrationBlockVisible = async (
   }
 
   try {
+    markNavigation();
     await rendition.display(cfi);
   } catch (error) {
     console.warn(
@@ -1357,6 +1379,7 @@ const keepNarrationBlockVisible = async (
       persistNarrationPosition(true);
       return;
     }
+    markNavigation();
     await rendition.display(nextSection.href);
     currentHrefRef.current = nextSection.href;
     await new Promise((resolve) => window.setTimeout(resolve, 180));
@@ -1592,8 +1615,14 @@ const stopNarration = () => {
 };
 
   useEffect(() => {
+    const flush = () => flushNarrationPosition();
+    const onVisibility = () => {if(document.hidden)flush();};
+    document.addEventListener('visibilitychange',onVisibility);
+    window.addEventListener('pagehide',flush);
     return () => {
-      window.clearTimeout(narrationSaveTimer.current);
+      document.removeEventListener('visibilitychange',onVisibility);
+      window.removeEventListener('pagehide',flush);
+      flush();
       if (ttsSupported) window.speechSynthesis.cancel();
     };
   }, [ttsSupported]);
@@ -1737,7 +1766,7 @@ const stopNarration = () => {
             <ReaderTocPanel
               items={toc}
               currentHref={currentHref}
-              onSelect={(href) => void renditionRef.current?.display(href)}
+              onSelect={(href) => {markNavigation();void renditionRef.current?.display(href);}}
               onPreviousChapter={() => void navigateChapter('previous')}
               onNextChapter={() => void navigateChapter('next')}
             />

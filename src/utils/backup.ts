@@ -9,6 +9,7 @@ import type {
 } from '../types';
 import { createId } from './id';
 import { ensureLocalEpub } from '../cloud/library';
+import { backupProgressPatch } from '../cloud/progressModel';
 
 interface BackupBook extends Omit<BookRecord, 'fileBlob' | 'coverBlob'> {
   epubPath: string;
@@ -192,8 +193,13 @@ export async function importBackup(file: File): Promise<BackupImportSummary> {
         } = backup;
 
         if (duplicate) {
+          // A stale backup must not overwrite more recent synced reading data.
+          const {currentCfi:_cfi,progress:_progress,status:_status,lastReadAt:_last,startedAt:_start,finishedAt:_finish,positionStamp:_ps,narrationPosition:_np,narrationStamp:_ns,...otherMetadata}=metadata;
+          const incoming:BookRecord={...metadata,id:duplicate.id,hash:backupHash,fileBlob,coverBlob,collectionIds:mappedCollectionIds};
+          const readingPatch=backupProgressPatch(duplicate,incoming);
           await db.books.update(duplicate.id, {
-            ...metadata,
+            ...otherMetadata,
+            ...readingPatch,
             collectionIds: mappedCollectionIds,
             coverBlob,
             ...(duplicate.fileBlob.size === 0 ? {fileBlob: new Blob([fileBlob], {type: 'application/epub+zip'})} : {})

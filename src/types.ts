@@ -7,6 +7,8 @@ export type TextAlignment = 'start' | 'justify' | 'center' | 'end';
 export type CursorGranularity = 'word' | 'sentence' | 'paragraph';
 export type PreferenceScope = 'global' | 'book';
 
+export interface ProgressStamp { at: number; id: string }
+
 export interface NarrationPosition {
   href?: string;
   blockIndex: number;
@@ -39,6 +41,9 @@ export interface BookRecord {
   startedAt?: number;
   finishedAt?: number;
   narrationPosition?: NarrationPosition;
+  /** Event stamps, not device preferences. Optional for V2/older backups. */
+  positionStamp?: ProgressStamp;
+  narrationStamp?: ProgressStamp;
 }
 
 export interface CollectionRecord {
