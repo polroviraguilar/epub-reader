@@ -1,3 +1,5 @@
+import { syncStats } from './cloud/stats';
+import { CLOUD_AUTH_EVENT } from './cloud/auth';
 import { useCallback, useEffect, useState } from 'react';
 import { LibraryPage } from './components/LibraryPage';
 import { BookAccess } from './components/BookAccess';
@@ -48,6 +50,16 @@ export default function App() {
       setToasts((current) => current.filter((toast) => toast.id !== id));
     }, 5_000);
   }, []);
+
+  useEffect(() => {
+    const refresh = () => { void syncStats().catch(() => undefined); };
+    refresh();
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener(CLOUD_AUTH_EVENT, refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener('online', refresh); window.removeEventListener('focus', refresh); window.removeEventListener(CLOUD_AUTH_EVENT, refresh); };
+  }, [screen, bookId]);
 
   const openBook = (id: string) => {
     window.location.hash = `#/book/${encodeURIComponent(id)}`;

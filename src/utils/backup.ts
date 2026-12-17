@@ -239,6 +239,11 @@ export async function importBackup(file: File): Promise<BackupImportSummary> {
         const mappedSession = { ...session, bookId: mappedBookId };
         const fingerprint = sessionFingerprint(mappedSession);
         if (sessionFingerprints.has(fingerprint)) continue;
+        const existing = await db.sessions.get(session.id);
+        if (existing?.bookId === mappedBookId) {
+          if (mappedSession.durationMs > existing.durationMs || (mappedSession.durationMs === existing.durationMs && mappedSession.endedAt && !existing.endedAt)) await db.sessions.put(mappedSession);
+          continue;
+        }
         const id = occupiedSessionIds.has(session.id) ? createId('session') : session.id;
         const importedSession = { ...mappedSession, id };
         await db.sessions.put(importedSession);

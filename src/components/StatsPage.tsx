@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { syncStats } from '../cloud/stats';
+import { hasCloudSession } from '../cloud/auth';
+import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { computeReadingStreak, formatDate, formatDateTime, formatDuration, localDayKey, startOfToday } from '../utils/time';
@@ -11,6 +13,7 @@ interface StatsPageProps {
 }
 
 export function StatsPage({ onBack, onOpenBook }: StatsPageProps) {
+  const [syncMessage,setSyncMessage]=useState('');
   const books = useLiveQuery(() => db.books.toArray(), [], []);
   const sessions = useLiveQuery(() => db.sessions.orderBy('startedAt').reverse().toArray(), [], []);
 
@@ -59,6 +62,8 @@ export function StatsPage({ onBack, onOpenBook }: StatsPageProps) {
             <p className="eyebrow">EL TEU RITME</p>
             <h1>La teva activitat<span className="heading-dot">.</span></h1>
             <p>El temps que has dedicat a llegir, en perspectiva.</p>
+            {hasCloudSession() && <button className="button button--ghost" onClick={() => {setSyncMessage('Sincronitzant…');void syncStats().then(()=>setSyncMessage(navigator.onLine?'Estadístiques actualitzades':'Sense connexió')).catch(()=>setSyncMessage('No s’ha pogut sincronitzar. Les dades locals es conserven.'));}}>Sincronitza estadístiques</button>}
+            <p role="status">{syncMessage}</p>
           </div>
         </section>
 
