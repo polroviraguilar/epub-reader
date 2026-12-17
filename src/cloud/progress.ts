@@ -1,7 +1,7 @@
 import { db } from '../db';
 import type { BookRecord, NarrationPosition, ProgressStamp } from '../types';
 import { createId } from '../utils/id';
-import { cloudFetch, CloudApiError, hasCloudSession } from './auth';
+import { cloudFetch, CloudApiError, captureCloudSession } from './auth';
 import { EMPTY_PROGRESS, compareStamp, mergeProgressPatch, needsPush, narrationOf, positionOf, remoteAhead, snapshotOf, validProgress, type ProgressSnapshot } from './progressModel';
 
 export const PROGRESS_CHANGED_EVENT='folio-progress-changed';
@@ -65,9 +65,10 @@ export function progressErrorMessage(error:unknown):string {
   return 'No s’ha pogut sincronitzar el progrés. Es conserva al dispositiu i es tornarà a provar.';
 }
 interface BookProgress extends ProgressSnapshot {hash:string}
-async function catalogueProgress():Promise<Map<string,ProgressSnapshot>> {
+async function catalogueProgress(authorized:()=>boolean):Promise<Map<string,ProgressSnapshot>> {
   const result=new Map<string,ProgressSnapshot>();let after:string|null=null;
   for(let page=0;page<200;page++){
+    if(!authorized())throw new CloudApiError('unauthorized',401);
     const response=await cloudFetch(`/library/progress${after?`?after=${encodeURIComponent(after)}`:''}`);
     const data=await response.json() as {books:BookProgress[];next:string|null};
     if(!Array.isArray(data.books)||!data.books.every(b=>b&&HASH.test(b.hash)&&validProgress(b))||data.next!==null&&(typeof data.next!=='string'||!HASH.test(data.next)||(after!==null&&data.next<=after)))throw new Error('Invalid progress catalogue');
@@ -76,40 +77,47 @@ async function catalogueProgress():Promise<Map<string,ProgressSnapshot>> {
   }
   throw new Error('Progress catalogue too large');
 }
-async function mergeBookProgress(bookId:string,remote:ProgressSnapshot,allowPull:boolean):Promise<{remoteAhead:boolean;pending:boolean}> {
+async function mergeBookProgress(bookId:string,remote:ProgressSnapshot,allowPull:()=>boolean,authorized:()=>boolean):Promise<{remoteAhead:boolean;pending:boolean}> {
   return db.transaction('rw',db.books,async()=>{
     const current=await db.books.get(bookId);
-    if(!current||!hasCloudSession())return {remoteAhead:false,pending:false};
+    if(!current||!authorized())return {remoteAhead:false,pending:false};
     const local=snapshotOf(current);const ahead=remoteAhead(local,remote);
+    // Observe remote stamps without changing the displayed position. The next
+    // actual local reading action can then follow even a slightly faster clock.
+    lastEventAt=Math.max(lastEventAt,remote.position?.at??0,remote.narration?.at??0);
     // Never change a live rendition underneath the reader. A remote winner
     // is applied when returning to the library or before opening the book.
-    if(!allowPull&&activeBooks.has(bookId))return {remoteAhead:ahead,pending:needsPush(local,remote)};
+    if(!allowPull()&&activeBooks.has(bookId))return {remoteAhead:ahead,pending:needsPush(local,remote)};
     const patch=mergeProgressPatch(current,remote);
     if(Object.keys(patch).length)await db.books.update(bookId,patch);
     return {remoteAhead:false,pending:needsPush(snapshotOf({...current,...patch}),remote)};
   });
 }
 export async function syncBookProgress(bookId:string,options:{allowPull?:boolean;isActive?:()=>boolean;keepalive?:boolean}={}):Promise<{remoteAhead:boolean;pending:boolean}> {
-  if(!hasCloudSession()||!navigator.onLine)return {remoteAhead:false,pending:false};
+  const authorized=captureCloudSession();
+  if(!authorized||!navigator.onLine)return {remoteAhead:false,pending:false};
   const book=await db.books.get(bookId);
-  if(!book?.cloudSynced)return {remoteAhead:false,pending:false};
+  if(!authorized()||!book?.cloudSynced)return {remoteAhead:false,pending:false};
   const response=await cloudFetch(`/library/books/${book.hash}/progress`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshotOf(book)),keepalive:options.keepalive});
   const remote:unknown=await response.json();if(!validProgress(remote))throw new Error('Invalid remote progress');
-  return mergeBookProgress(bookId,remote,Boolean(options.allowPull&&(!options.isActive||options.isActive())));
+  return mergeBookProgress(bookId,remote,()=>Boolean(options.allowPull&&(!options.isActive||options.isActive())),authorized);
 }
 export async function syncAllProgress():Promise<{pending:number;error?:string}> {
-  if(!hasCloudSession()||!navigator.onLine)return {pending:0};
+  const authorized=captureCloudSession();
+  if(!authorized||!navigator.onLine)return {pending:0};
   let pending=0;let error:string|undefined;
   try {
-    const remote=await catalogueProgress();const books=(await db.books.toArray()).filter(b=>b.cloudSynced);
+    const remote=await catalogueProgress(authorized);const books=(await db.books.toArray()).filter(b=>b.cloudSynced);
     let attempts=0;
     for(const book of books){
       try {
+        if(!authorized())throw new CloudApiError('unauthorized',401);
         const winner=remote.get(book.hash)??EMPTY_PROGRESS;
-        await mergeBookProgress(book.id,winner,false);
+        await mergeBookProgress(book.id,winner,()=>false,authorized);
         const current=await db.books.get(book.id);if(!current)continue;
         if(needsPush(snapshotOf(current),winner)){
           if(attempts>=20){pending++;continue;}attempts++;
+          if(!authorized())throw new CloudApiError('unauthorized',401);
           const result=await syncBookProgress(book.id);if(result.pending)pending++;
         }
       }catch(e){pending++;error??=progressErrorMessage(e);}

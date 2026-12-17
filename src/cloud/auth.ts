@@ -74,7 +74,7 @@ export async function cloudFetch(path: string, options: RequestInit = {}): Promi
   if (!path.startsWith('/library/')) throw new Error('Invalid API path');
   const headers = new Headers(options.headers); headers.set('Authorization', `Bearer ${saved.token}`);
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), /(?:\/progress)(?:\?|$)/.test(path) ? 8_000 : 120_000);
+  const timer = window.setTimeout(() => controller.abort(), /(?:\/progress)(?:\?|$)/.test(path) ? 8_000 : /\/(upload|download)(?:\?|$)/.test(path) ? 120_000 : 20_000);
   try {
     const response = await fetch(`${API}${path}`, { ...options, headers, credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal });
     if (!response.ok) {
@@ -82,9 +82,11 @@ export async function cloudFetch(path: string, options: RequestInit = {}): Promi
       if (response.status === 401 && getSaved()?.token === saved.token) { localStorage.removeItem(SESSION_KEY); window.dispatchEvent(new Event(CLOUD_AUTH_EVENT)); }
       throw new CloudApiError(typeof data?.error === 'string' ? data.error : 'library_unavailable', response.status);
     }
-    // Do not continue writing cloud data after a logout/account change.
+    // Keep the timeout active while consuming the body, not only until headers.
+    // These private endpoints return bounded JSON or an EPUB (up to 20 MiB).
+    const buffer=await response.arrayBuffer();
     if (getSaved()?.token !== saved.token) throw new CloudApiError('unauthorized', 401);
-    return response;
+    return new Response(buffer,{status:response.status,statusText:response.statusText,headers:response.headers});
   } finally { window.clearTimeout(timer); }
 }
 function cleanCallback() { history.replaceState(null, '', `${location.pathname}${location.search}#/library`); }
@@ -125,7 +127,7 @@ async function initializeImpl(): Promise<CloudState> {
       return { kind: 'signed-in', user: updated.user, expiresAt: updated.expiresAt };
     } catch (error) {
       if (error instanceof AuthError && (error.status === 401 || error.status === 403)) {
-        if (getSaved()?.token === saved.token) localStorage.removeItem(SESSION_KEY);
+        if (getSaved()?.token === saved.token) {localStorage.removeItem(SESSION_KEY);window.dispatchEvent(new Event(CLOUD_AUTH_EVENT));}
         return { kind: 'signed-out', message: 'La sessió ha caducat o s’ha revocat. Torna a iniciar sessió.' };
       }
       return { kind: 'offline', message: 'No s’ha pogut verificar la sessió. Pots continuar llegint els llibres locals.' };

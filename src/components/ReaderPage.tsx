@@ -6,6 +6,7 @@ import { DEFAULT_SHORTCUTS } from '../defaultSettings';
 import { mergeReaderPreferences } from '../utils/preferences';
 import { createId } from '../utils/id';
 import { amendReadingPosition, newProgressStamp, observeProgressStamps, saveNarrationPosition, saveReadingPosition } from '../cloud/progress';
+import { STATS_CHANGED_EVENT, useLibrarySync } from '../cloud/useLibrarySync';
 import { toggleBookBookmark } from '../cloud/organizationLocal';
 import { shouldPersistRelocation } from '../cloud/progressModel';
 import {
@@ -35,6 +36,7 @@ import { ReaderVoicePanel } from './ReaderVoicePanel';
 
 interface ReaderPageProps {
   bookId: string;
+  remoteAhead?: boolean;
   onBack: () => void;
   addToast: (text: string, kind?: ToastMessage['kind']) => void;
 }
@@ -146,7 +148,8 @@ function currentContents(rendition: EpubRendition | undefined, href?: string): a
   );
 }
 
-export function ReaderPage({ bookId, onBack, addToast }: ReaderPageProps) {
+export function ReaderPage({ bookId, onBack, addToast, remoteAhead }: ReaderPageProps) {
+  const sync = useLibrarySync();
   const record = useLiveQuery(() => db.books.get(bookId), [bookId], null);
   const appSettings = useLiveQuery(async () => (await db.settings.get('global')) ?? ensureAppSettings(), []);
   const bookSettings = useLiveQuery(() => db.bookSettings.get(bookId), [bookId]);
@@ -437,22 +440,23 @@ const animateNarrationScroll = (
     const startProgress = record.progress;
     sessionReadMsRef.current = 0;
     sessionTtsMsRef.current = 0;
-    let persisted = false;
+    let ended = false;
     let tickCount = 0;
 
-    const persist = async (ended: boolean) => {
-      if (sessionReadMsRef.current < 1_000) return;
-      persisted = true;
+    const persist = async (finish: boolean, notify=false) => {
+      if (ended || sessionReadMsRef.current < 1_000) return;
+      if(finish)ended=true;
       await db.sessions.put({
         id: sessionId,
         bookId,
         startedAt,
-        endedAt: ended ? Date.now() : undefined,
+        endedAt: finish ? Date.now() : undefined,
         durationMs: sessionReadMsRef.current,
         ttsMs: sessionTtsMsRef.current,
         startProgress,
         endProgress: progressRef.current
       });
+      if(notify)window.dispatchEvent(new Event(STATS_CHANGED_EVENT));
     };
 
     const interval = window.setInterval(() => {
@@ -461,13 +465,18 @@ const animateNarrationScroll = (
         if (ttsStateRef.current === 'playing') sessionTtsMsRef.current += 1_000;
       }
       tickCount += 1;
-      if (tickCount % 15 === 0) void persist(false);
+      if (tickCount % 15 === 0) void persist(false).catch(()=>undefined);
     }, 1_000);
 
+    const flush=()=>{void persist(false,true).catch(()=>undefined);};
+    const visibility=()=>{if(document.hidden)flush();};
+    window.addEventListener('pagehide',flush);
+    document.addEventListener('visibilitychange',visibility);
     return () => {
       window.clearInterval(interval);
-      if (sessionReadMsRef.current >= 1_000) void persist(true);
-      else if (persisted) void db.sessions.delete(sessionId);
+      window.removeEventListener('pagehide',flush);
+      document.removeEventListener('visibilitychange',visibility);
+      void persist(true,true).catch(()=>undefined);
     };
   }, [bookId, record?.id]);
 
@@ -1815,6 +1824,7 @@ const stopNarration = () => {
             <button className="page-arrow page-arrow--next" type="button" onClick={nextPage} aria-label="Pàgina següent"><Icon name="chevron-right" size={30} /></button>
           </>
         ) : null}
+        {remoteAhead && !focusMode && <div className="folio-reading-conflict" role="status"><Icon name="warning" size={18}/><span>Un altre dispositiu té un punt més recent. Reobre el llibre per reprendre’l, o continua llegint aquí.</span><button type="button" onClick={onBack}>Biblioteca</button></div>}
         <div className="reader-paper"><div ref={viewerRef} className="epub-viewer"/></div>
         {loadingMessage ? <div className="reader-loading-overlay"><div className="spinner" /><p>{loadingMessage}</p></div> : null}
         {readerError ? (
@@ -1829,7 +1839,7 @@ const stopNarration = () => {
           {ttsState !== 'idle' ? <button className="icon-button" type="button" onClick={stopNarration} aria-label="Atura la veu" title="Atura (S)"><Icon name="stop" size={18}/></button> : null}
           <button className={`icon-button${panel === 'voice' ? ' is-active' : ''}`} type="button" onClick={() => togglePanel('voice')} aria-label="Opcions de veu" title="Opcions de veu"><Icon name="speaker" size={20}/></button>
         </div>
-        <div className="reader-position"><div className="position-label"><span className="reader-percentage">{percentage}% llegit</span><span className="reader-reading-time" title={chapterRemainingTitle}>{chapterRemainingLabel}</span></div>
+        <div className="reader-position"><div className="position-label"><span className="reader-percentage">{percentage}% llegit{sync.result.kind==='offline'?' · Offline':''}</span><span className="reader-reading-time" title={chapterRemainingTitle}>{chapterRemainingLabel}</span></div>
         <input
           className="reader-progress-slider"
           type="range"

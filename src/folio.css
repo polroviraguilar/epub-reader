@@ -387,3 +387,18 @@ kbd { color:var(--ink); background:#28282b; border-color:#ffffff25; }
 @keyframes folio-sync-breathe {from {opacity:.35}to {opacity:1}}
 @keyframes folio-sync-spin {to {transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce) {.folio-download-spinner,.folio-sync-indicator.is-busy {animation:none;}}
+
+/* Phase 09: offline availability and non-disruptive reading conflict. */
+.folio-offline-notice {display:flex;align-items:center;gap:10px;padding:12px 15px;margin-bottom:22px;border:1px solid #e8cf9933;background:#e8cf990a;border-radius:9px;color:var(--ink-soft);font-size:.82rem;}
+.folio-offline-notice svg {color:var(--accent);flex:none;}
+.folio-offline-notice .text-button {margin-left:auto;white-space:nowrap;}
+.folio-offline-label {display:flex;align-items:center;gap:5px;font-size:.67rem;color:var(--ink-soft);}
+.folio-offline-label svg {flex:none;color:var(--accent);}
+.card-menu {width:220px;max-width:calc(100vw - 32px);}
+.card-menu button:disabled,.book-row__actions button:disabled {opacity:.5;cursor:wait;}
+.book-list__header,.book-row {grid-template-columns:minmax(180px,2fr) minmax(90px,1fr) 78px 95px 148px;}
+.folio-reading-conflict {position:absolute;z-index:24;top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #e8cf9966;border-radius:9px;background:#1f1d19;color:#f4e3ba;box-shadow:0 6px 24px #0004;font-size:.78rem;}
+.folio-reading-conflict svg {flex:none;}
+.folio-reading-conflict button {font:inherit;font-weight:650;white-space:nowrap;color:#e8cf99;background:#ffffff0b;border:1px solid #ffffff20;border-radius:6px;padding:8px;cursor:pointer;}
+@media(max-width:1000px){.book-list__header,.book-row{grid-template-columns:minmax(0,1fr) auto;}}
+@media(max-width:760px){.folio-reading-conflict{font-size:.71rem;gap:7px;}}

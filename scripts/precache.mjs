@@ -14,7 +14,8 @@ async function walk(dir, prefix='') {
 const files=await walk('dist');
 const hash=createHash('sha256');
 for(const file of files) { hash.update(file); hash.update(await readFile(join('dist',file))); }
-const version=hash.digest('hex').slice(0,16);
 const template=await readFile('public/sw.js','utf8');
+hash.update(template);
+const version=hash.digest('hex').slice(0,16);
 await writeFile('dist/sw.js',template.replace('/*BUILD_VERSION*/ "dev"',JSON.stringify(version)).replace('/*BUILD_FILES*/ []',JSON.stringify(files)));
 console.log(`PWA: ${files.length} files, ${version}`);

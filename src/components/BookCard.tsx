@@ -7,13 +7,15 @@ import { ProgressBar } from './ProgressBar';
 
 interface BookCardProps {
   book: BookRecord;
+  downloading:boolean;
+  onDownload:()=>void;
   onOpen: () => void;
   onToggleFavorite: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-export function BookCard({ book, onOpen, onToggleFavorite, onEdit, onDelete }: BookCardProps) {
+export function BookCard({ book, downloading, onDownload, onOpen, onToggleFavorite, onEdit, onDelete }: BookCardProps) {
   const percentage = Math.round(book.progress * 100);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -39,12 +41,14 @@ export function BookCard({ book, onOpen, onToggleFavorite, onEdit, onDelete }: B
             <button className="icon-button card-menu-trigger" type="button" onClick={() => setMenuOpen(v => !v)} aria-label={`Opcions de ${book.title}`} aria-expanded={menuOpen}><Icon name="more" size={20}/></button>
             {menuOpen && <div className="card-menu">
               <button type="button" onClick={() => {setMenuOpen(false);onToggleFavorite();}}><Icon name={book.favorite ? 'heart-filled' : 'heart'} size={17}/>{book.favorite ? 'Treu de favorits' : 'Afegeix a favorits'}</button>
+              {book.cloudSynced && !book.fileBlob.size && <button type="button" disabled={downloading} onClick={()=>{setMenuOpen(false);onDownload();}}><Icon name="download" size={17}/>Descarrega per llegir offline</button>}
               <button type="button" onClick={() => {setMenuOpen(false);onEdit();}}><Icon name="edit" size={17}/>Edita el llibre</button>
               <button type="button" className="danger" onClick={() => {setMenuOpen(false);onDelete();}}><Icon name="trash" size={17}/>Elimina</button>
             </div>}
           </div>
         </div>
         <div className="card-status"><span className={`status-pill status-pill--${book.status}`}>{statusLabel(book.status)}</span>{book.favorite && <Icon name="heart-filled" size={13} className="card-favorite"/>}</div>
+        <span className="folio-offline-label"><Icon name={book.fileBlob.size?'check':'download'} size={13}/>{downloading?'Descarregant…':book.fileBlob.size?'Disponible offline':'Al núvol'}</span>
         {book.status === 'reading' && <ProgressBar value={book.progress} label={`${percentage}%`} compact/>}
       </div>
     </article>

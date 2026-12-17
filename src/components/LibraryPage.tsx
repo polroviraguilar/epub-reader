@@ -14,6 +14,7 @@ import { CollectionManagerModal } from './CollectionManagerModal';
 import { Icon } from './Icon';
 import { CloudAccount } from './CloudAccount';
 import { hasCloudSession } from '../cloud/auth';
+import { ensureLocalEpub } from '../cloud/library';
 import { toggleFavorite } from '../cloud/organizationLocal';
 import { bookKey } from '../cloud/organizationModel';
 import { useLibrarySync } from '../cloud/useLibrarySync';
@@ -42,6 +43,8 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
   const dragDepth = useRef(0);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [offlineOnly,setOfflineOnly]=useState(false);
+  const [downloading,setDownloading]=useState<Set<string>>(new Set());
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [collectionFilter, setCollectionFilter] = useState('all');
   useEffect(() => {
@@ -85,6 +88,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
         return false;
       }
       if (statusFilter !== 'all' && book.status !== statusFilter) return false;
+      if (offlineOnly && !book.fileBlob.size) return false;
       if (favoritesOnly && !book.favorite) return false;
       if (collectionFilter !== 'all' && !book.collectionIds.includes(collectionFilter)) return false;
       return true;
@@ -101,7 +105,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
       }
       return sortAscending ? result : -result;
     });
-  }, [books, collectionFilter, favoritesOnly, query, sortAscending, sortKey, statusFilter]);
+  }, [books, collectionFilter, favoritesOnly, offlineOnly, query, sortAscending, sortKey, statusFilter]);
 
   const resumeBook = useMemo(() => books.filter(book => book.status === 'reading').sort((a,b) => (b.lastReadAt ?? b.importedAt) - (a.lastReadAt ?? a.importedAt))[0], [books]);
   const featuredBook = resumeBook ?? [...books].sort((a,b) => b.importedAt - a.importedAt)[0];
@@ -118,6 +122,12 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
   }, [toolsOpen]);
 
+  const downloadForOffline=async (book:BookRecord)=>{
+    setDownloading(current=>new Set(current).add(book.id));
+    try {await ensureLocalEpub(book.id);addToast('Llibre descarregat. Ja el pots llegir sense connexió.');}
+    catch(e){addToast(e instanceof Error?e.message:'No s’ha pogut descarregar el llibre.','error');}
+    finally{setDownloading(current=>{const next=new Set(current);next.delete(book.id);return next;});}
+  };
   const handleFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
     if (files.length === 0) return;
@@ -199,20 +209,21 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
       }}
     >
       <aside className="folio-rail" aria-label="Navegació de la biblioteca">
-        <button className="folio-brand" type="button" onClick={() => {setQuery(''); setStatusFilter('all'); setFavoritesOnly(false); setCollectionFilter('all'); window.scrollTo({top:0,behavior:'smooth'});}} aria-label="Folio, biblioteca">
+        <button className="folio-brand" type="button" onClick={() => {setOfflineOnly(false);setQuery(''); setStatusFilter('all'); setFavoritesOnly(false); setCollectionFilter('all'); window.scrollTo({top:0,behavior:'smooth'});}} aria-label="Folio, biblioteca">
           <span className="folio-mark" aria-hidden="true"><i/><i/><i/></span><span className="folio-wordmark">folio<span>.</span><small>LECTOR EPUB</small></span>
         </button>
         <div className="rail-nav">
           <p className="rail-caption">Biblioteca</p>
-          <button type="button" className={`rail-link${!favoritesOnly && statusFilter === 'all' && collectionFilter === 'all' ? ' is-active' : ''}`} onClick={() => {setFavoritesOnly(false);setStatusFilter('all');setCollectionFilter('all');setQuery('');}}><Icon name="library"/><span>Tots els llibres</span><small>{books.length}</small></button>
-          <button type="button" className={`rail-link${!favoritesOnly && statusFilter === 'reading' ? ' is-active' : ''}`} onClick={() => {setFavoritesOnly(false);setStatusFilter('reading');setCollectionFilter('all');setQuery('');}}><Icon name="book"/><span>En lectura</span></button>
-          <button type="button" className={`rail-link${favoritesOnly ? ' is-active' : ''}`} onClick={() => {setFavoritesOnly(true);setStatusFilter('all');setCollectionFilter('all');setQuery('');}}><Icon name="heart"/><span>Favorits</span></button>
-          <button type="button" className={`rail-link${!favoritesOnly && statusFilter === 'finished' ? ' is-active' : ''}`} onClick={() => {setFavoritesOnly(false);setStatusFilter('finished');setCollectionFilter('all');setQuery('');}}><Icon name="check"/><span>Acabats</span></button>
+          <button type="button" className={`rail-link${!offlineOnly && !favoritesOnly && statusFilter === 'all' && collectionFilter === 'all' ? ' is-active' : ''}`} onClick={() => {setOfflineOnly(false);setFavoritesOnly(false);setStatusFilter('all');setCollectionFilter('all');setQuery('');}}><Icon name="library"/><span>Tots els llibres</span><small>{books.length}</small></button>
+          <button type="button" className={`rail-link${!offlineOnly && !favoritesOnly && statusFilter === 'reading' ? ' is-active' : ''}`} onClick={() => {setOfflineOnly(false);setFavoritesOnly(false);setStatusFilter('reading');setCollectionFilter('all');setQuery('');}}><Icon name="book"/><span>En lectura</span></button>
+          <button type="button" className={`rail-link${!offlineOnly && favoritesOnly ? ' is-active' : ''}`} onClick={() => {setOfflineOnly(false);setFavoritesOnly(true);setStatusFilter('all');setCollectionFilter('all');setQuery('');}}><Icon name="heart"/><span>Favorits</span></button>
+          <button type="button" className={`rail-link${!offlineOnly && !favoritesOnly && statusFilter === 'finished' ? ' is-active' : ''}`} onClick={() => {setOfflineOnly(false);setFavoritesOnly(false);setStatusFilter('finished');setCollectionFilter('all');setQuery('');}}><Icon name="check"/><span>Acabats</span></button>
+          <button type="button" className={`rail-link${offlineOnly?' is-active':''}`} onClick={()=>{setOfflineOnly(true);setFavoritesOnly(false);setStatusFilter('all');setCollectionFilter('all');setQuery('');}}><Icon name="download"/><span>Sense connexió</span><small>{books.filter(b=>b.fileBlob.size>0).length}</small></button>
           <button type="button" className="rail-link" onClick={onOpenStats}><Icon name="stats"/><span>Estadístiques</span></button>
         </div>
         <div className="rail-collections">
           <div className="rail-caption rail-collection-heading">Col·leccions <button className="icon-button" type="button" onClick={() => setCollectionsOpen(true)} title="Gestiona col·leccions" aria-label="Gestiona col·leccions"><Icon name="plus" size={17}/></button></div>
-          {collections.map(c => <button key={c.id} type="button" className={`rail-link${collectionFilter === c.id ? ' is-active' : ''}`} onClick={() => {setCollectionFilter(c.id);setStatusFilter('all');setFavoritesOnly(false);setQuery('');}}><Icon name="folder" size={18}/><span>{c.name}</span></button>)}
+          {collections.map(c => <button key={c.id} type="button" className={`rail-link${collectionFilter === c.id ? ' is-active' : ''}`} onClick={() => {setOfflineOnly(false);setCollectionFilter(c.id);setStatusFilter('all');setFavoritesOnly(false);setQuery('');}}><Icon name="folder" size={18}/><span>{c.name}</span></button>)}
           {collections.length === 0 && <button className="rail-link rail-empty" type="button" onClick={() => setCollectionsOpen(true)}><Icon name="plus" size={17}/><span>Nova col·lecció</span></button>}
         </div>
         <div className="rail-foot"><span className="rail-dot"/><div><strong>Biblioteca privada</strong><small>{sync.busy ? 'Sincronitzant…' : sync.result.kind === 'local' ? 'Mode local · V3' : sync.result.kind === 'ready' ? 'Biblioteca al núvol' : sync.result.kind === 'offline' ? 'Sense connexió' : 'Sincronització pendent'}</small></div></div>
@@ -236,18 +247,19 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
         </nav>
       </header>
       <main className="library-main">
+        {(sync.result.kind==='offline'||sync.result.kind==='error'||sync.result.kind==='pending') && <div className="folio-offline-notice" role="status"><Icon name={sync.result.kind==='offline'?'download':'warning'} size={18}/><span>{sync.result.message}</span>{sync.result.kind!=='offline' && <button className="text-button" type="button" disabled={sync.busy} onClick={sync.refresh}>Reintenta</button>}</div>}
         <section className="library-heading">
           <div><p className="eyebrow">BIBLIOTECA PERSONAL</p><h1>La teva biblioteca<span className="heading-dot">.</span></h1></div>
           <span className="library-count">{books.length} {books.length === 1 ? 'llibre' : 'llibres'} · {books.filter(b => b.status === 'reading').length} en lectura</span>
         </section>
-        {featuredBook && !query.trim() && statusFilter === 'all' && !favoritesOnly && collectionFilter === 'all' && <section className="resume-hero" aria-label={resumeBook ? 'Continua llegint' : 'Lectura destacada'}>
+        {featuredBook && !query.trim() && statusFilter === 'all' && !favoritesOnly && !offlineOnly && collectionFilter === 'all' && <section className="resume-hero" aria-label={resumeBook ? 'Continua llegint' : 'Lectura destacada'}>
           <div className="hero-art" aria-hidden="true"><BookCover blob={featuredBook.coverBlob} title={featuredBook.title}/></div>
           <div className="resume-content"><p className="eyebrow"><span className="hero-indicator"/>{resumeBook ? 'CONTINUA LLEGINT' : 'A LA TEVA BIBLIOTECA'}</p><h2>{featuredBook.title}</h2><p>{featuredBook.author}</p>
           <div className="resume-progress"><ProgressBar value={featuredBook.progress} label={`${Math.round(featuredBook.progress * 100)}%`}/></div>
           <button className="button button--primary hero-cta" type="button" onClick={() => onOpenBook(featuredBook.id)}><Icon name="book" size={18}/> {resumeBook ? 'Reprèn la lectura' : 'Obre el llibre'}<Icon name="chevron-right" size={17}/></button></div>
           <button className="resume-cover" type="button" onClick={() => onOpenBook(featuredBook.id)} aria-label={`Obre ${featuredBook.title}`}><BookCover blob={featuredBook.coverBlob} title={featuredBook.title}/></button>
         </section>}
-        {books.length > 0 && <div className="library-section-title"><h2>{favoritesOnly ? 'Favorits' : collectionFilter !== 'all' ? collections.find(c => c.id === collectionFilter)?.name ?? 'Col·lecció' : statusFilter === 'reading' ? 'En lectura' : statusFilter === 'finished' ? 'Acabats' : statusFilter === 'not-started' ? 'Pendents' : 'Tots els llibres'}</h2><span>{visibleBooks.length} {visibleBooks.length === 1 ? 'llibre' : 'llibres'}</span></div>}
+        {books.length > 0 && <div className="library-section-title"><h2>{offlineOnly?'Disponibles sense connexió':favoritesOnly ? 'Favorits' : collectionFilter !== 'all' ? collections.find(c => c.id === collectionFilter)?.name ?? 'Col·lecció' : statusFilter === 'reading' ? 'En lectura' : statusFilter === 'finished' ? 'Acabats' : statusFilter === 'not-started' ? 'Pendents' : 'Tots els llibres'}</h2><span>{visibleBooks.length} {visibleBooks.length === 1 ? 'llibre' : 'llibres'}</span></div>}
         {books.length > 0 ? (
           <section className="library-toolbar" aria-label="Filtres de la biblioteca">
             <label className="search-field">
@@ -321,6 +333,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
               className="button button--secondary"
               type="button"
               onClick={() => {
+                setOfflineOnly(false);
                 setQuery('');
                 setStatusFilter('all');
                 setFavoritesOnly(false);
@@ -336,6 +349,8 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
               <BookCard
                 key={book.id}
                 book={book}
+                downloading={downloading.has(book.id)}
+                onDownload={() => void downloadForOffline(book)}
                 onOpen={() => onOpenBook(book.id)}
                 onToggleFavorite={() => void toggleFavorite(book.id).catch(() => addToast('No s’ha pogut actualitzar el favorit.', 'error'))}
                 onEdit={() => setEditingBook(book)}
@@ -352,6 +367,8 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
               <BookRow
                 key={book.id}
                 book={book}
+                downloading={downloading.has(book.id)}
+                onDownload={() => void downloadForOffline(book)}
                 onOpen={() => onOpenBook(book.id)}
                 onToggleFavorite={() => void toggleFavorite(book.id).catch(() => addToast('No s’ha pogut actualitzar el favorit.', 'error'))}
                 onEdit={() => setEditingBook(book)}
