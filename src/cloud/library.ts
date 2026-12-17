@@ -107,14 +107,16 @@ async function syncImpl():Promise<LibrarySyncResult> {
     for(const b of remote) await mergeBook(b,authorized);
     const local=await db.books.toArray();
     const missing=local.filter(b=>b.cloudSynced&&!hashes.has(b.hash));
-    const candidates=local.filter(b=>!b.cloudSynced&&b.fileBlob.size>0&&!hashes.has(b.hash));
+    const unsynced=local.filter(b=>!b.cloudSynced&&b.fileBlob.size>0&&!hashes.has(b.hash));
+    const oversized=unsynced.filter(b=>b.fileBlob.size>MAX_EPUB).length;
+    const candidates=unsynced.filter(b=>b.fileBlob.size<=MAX_EPUB);
+    const localOnly=oversized?` · ${oversized} EPUB només locals (>20 MiB)`:'';
     pending=candidates.length+missing.length;
     let errorMessage='';
     // A small batch bounds foreground network work; remaining uploads retry on
     // the next scheduled pass. Oversize files remain local without blocking others.
     let attempts=0;
     for(const b of candidates) {
-      if(b.fileBlob.size>MAX_EPUB){errorMessage=messages.file_too_large!;continue;}
       if(b.fileBlob.size!==b.fileSize||!HASH.test(b.hash)){errorMessage=messages.file_mismatch!;continue;}
       if(attempts>=5)break;attempts++;
       try { await upload(b,authorized);count++;pending--; }
@@ -132,8 +134,8 @@ async function syncImpl():Promise<LibrarySyncResult> {
     if(missing.length)errorMessage='Hi ha llibres locals absents del catàleg. Es conserven; no es tornaran a pujar automàticament.';
     const total=pending+reading.pending+organization.pending+stats.pending;
     if(errorMessage)return {kind:'error',count,pending:total,message:errorMessage};
-    if(total)return {kind:'pending',count,pending:total,message:'Canvis pendents de sincronitzar'};
-    return {kind:'ready',count,pending:0,message:`Biblioteca, progrés i estadístiques sincronitzats · ${count} ${count===1?'llibre':'llibres'}`};
+    if(total)return {kind:'pending',count,pending:total,message:`Canvis pendents de sincronitzar${localOnly}`};
+    return {kind:'ready',count,pending:0,message:`Biblioteca, progrés i estadístiques sincronitzats · ${count} ${count===1?'llibre':'llibres'}${localOnly}`};
   } catch(e) {return {kind:'error',count,pending,message:cloudLibraryMessage(e)};}
 }
 const downloads=new Map<string,Promise<void>>();

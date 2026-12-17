@@ -38,3 +38,5 @@ export function useLibrarySync() {
   return {...state,refresh:coordinator.refresh};
 }
 export function requestCloudSync(){coordinator.changed();}
+
+export function suspendCloudSync(){return coordinator.suspend();}

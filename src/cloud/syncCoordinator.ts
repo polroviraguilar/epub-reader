@@ -18,16 +18,17 @@ export function createSyncCoordinator(deps:Dependencies) {
   let state:SyncState={result:localResult,busy:false};
   const listeners=new Set<()=>void>();
   let timer:Timer|undefined, running=false, queued=false, started=false, failures=0, generation=0;
-  let retryBlocked=false;
+  let retryBlocked=false, suspensions=0;
+  const idleWaiters=new Set<()=>void>();
   const publish=(next:SyncState)=>{state=next;listeners.forEach(f=>f());};
   const clear=()=>{if(timer!==undefined)deps.clearTimer(timer);timer=undefined;};
-  const schedule=(delay:number)=>{clear();if(started)timer=deps.setTimer(()=>{timer=undefined;retryBlocked=false;void run();},delay);};
+  const schedule=(delay:number)=>{clear();if(started&&!suspensions)timer=deps.setTimer(()=>{timer=undefined;retryBlocked=false;void run();},delay);};
   function unavailable(mode:'offline'|'local') {
     clear();retryBlocked=false;queued=false;
     publish({busy:false,result:mode==='offline'?offlineResult:localResult});
   }
   async function run() {
-    if(!started)return;
+    if(!started||suspensions)return;
     const mode=deps.available();
     if(mode!=='online'){unavailable(mode);return;}
     if(running){queued=true;return;}
@@ -38,7 +39,8 @@ export function createSyncCoordinator(deps:Dependencies) {
     let result:LibrarySyncResult;
     try{result=await deps.run();}
     catch{result={kind:'error',count:0,pending:0,message:'Sincronització pendent. Els canvis locals es conserven.'};}
-    running=false;
+    running=false;idleWaiters.forEach(resolve=>resolve());idleWaiters.clear();
+    if(suspensions){publish({...state,busy:false});return;}
     if(!started)return;
     if(deps.available()!=='online'){unavailable(deps.available()==='offline'?'offline':'local');return;}
     if(serial!==generation){schedule(0);return;}
@@ -60,7 +62,18 @@ export function createSyncCoordinator(deps:Dependencies) {
     // during an in-flight pass always causes a further pass.
     refresh(){retryBlocked=false;failures=0;void run();},
     connectionChanged(){generation++;retryBlocked=false;failures=0;void run();},
-    changed(){if(!started)return;if(running){queued=true;return;}if(!retryBlocked)schedule(1200);},
-    foreground(){if(!retryBlocked)void run();}
+    changed(){if(!started||suspensions)return;if(running){queued=true;return;}if(!retryBlocked)schedule(1200);},
+    foreground(){if(!retryBlocked)void run();},
+    // Migration preview may coexist with a pass already in flight, but the
+    // transaction must wait for that pass. No new passes start until release.
+    suspend(){
+      suspensions++;generation++;clear();
+      const idle=running?new Promise<void>(resolve=>idleWaiters.add(resolve)):Promise.resolve();
+      let released=false;
+      return {idle,release(){
+        if(released)return;released=true;suspensions--;
+        if(!suspensions){retryBlocked=false;failures=0;void run();}
+      }};
+    }
   };
 }

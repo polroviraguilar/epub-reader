@@ -86,3 +86,13 @@ test('service worker only caches static app assets and serves the shell offline'
  assert.equal(request('https://api.example.test/library/books'),undefined);
  assert.equal(request(scope+'unknown.epub'),undefined);assert.equal(request(scope+'assets/app.js','cors','POST'),undefined);
 });
+
+test('migration pauses new passes, waits for an in-flight pass and resumes once',async()=>{
+ const f=fixture();f.c.start();assert.equal(f.calls(),1);
+ const hold=f.c.suspend();let idle=false;void hold.idle.then(()=>idle=true);
+ f.c.refresh();f.c.changed();f.c.connectionChanged();assert.equal(f.calls(),1);
+ await flush();assert.equal(idle,false);
+ await f.complete(ready);assert.equal(idle,true);assert.equal(f.timers.size,0);
+ f.c.refresh();assert.equal(f.calls(),1);hold.release();assert.equal(f.calls(),2);
+ hold.release();assert.equal(f.calls(),2);await f.complete(ready);f.c.stop();
+});
