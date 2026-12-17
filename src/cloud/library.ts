@@ -3,6 +3,7 @@ import type { BookRecord } from '../types';
 import { sha256 } from '../utils/hash';
 import { CloudApiError, cloudFetch, hasCloudSession } from './auth';
 import { syncAllProgress } from './progress';
+import { syncOrganization } from './organization';
 
 const MAX_EPUB = 20 * 1024 * 1024;
 const MAX_THUMB = 24 * 1024;
@@ -113,9 +114,12 @@ async function syncImpl():Promise<LibrarySyncResult> {
     }
     const reading=await syncAllProgress();
     if(reading.error&&!errorMessage)errorMessage=reading.error;
+    const organization=await syncOrganization();
+    if(organization.error&&!errorMessage)errorMessage=organization.error;
     if(missing.length)errorMessage='Hi ha llibres locals absents del catàleg. Es conserven; no es tornaran a pujar automàticament.';
-    if(errorMessage)return {kind:'error',count,pending:pending+reading.pending,message:errorMessage};
+    if(errorMessage)return {kind:'error',count,pending:pending+reading.pending+organization.pending,message:errorMessage};
     if(pending)return {kind:'pending',count,pending,message:`${pending} ${pending===1?'llibre pendent':'llibres pendents'} de sincronitzar`};
+    if(organization.pending)return {kind:'pending',count,pending:organization.pending+reading.pending,message:'Organització de la biblioteca pendent'};
     if(reading.pending)return {kind:'pending',count,pending:reading.pending,message:`Progrés pendent · ${reading.pending} ${reading.pending===1?'llibre':'llibres'}`};
     return {kind:'ready',count,pending:0,message:`Biblioteca i progrés al núvol · ${count} ${count===1?'llibre':'llibres'}`};
   } catch(e) {return {kind:'error',count,pending,message:cloudLibraryMessage(e)};}

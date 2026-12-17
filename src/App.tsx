@@ -1,3 +1,5 @@
+import { syncOrganization } from './cloud/organization';
+import { ORGANIZATION_CHANGED_EVENT } from './cloud/organizationLocal';
 import { syncStats } from './cloud/stats';
 import { CLOUD_AUTH_EVENT } from './cloud/auth';
 import { useCallback, useEffect, useState } from 'react';
@@ -59,6 +61,31 @@ export default function App() {
     window.addEventListener('focus', refresh);
     window.addEventListener(CLOUD_AUTH_EVENT, refresh);
     return () => { window.clearInterval(timer); window.removeEventListener('online', refresh); window.removeEventListener('focus', refresh); window.removeEventListener(CLOUD_AUTH_EVENT, refresh); };
+  }, [screen, bookId]);
+
+  useEffect(() => {
+    // LibraryPage already synchronizes organization as part of its catalogue.
+    if (!bookId && screen === 'library') return;
+    let timer: number | undefined;
+    const refresh = () => { void syncOrganization(); };
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refresh, 1200);
+    };
+    refresh();
+    const interval = window.setInterval(refresh, 30000);
+    window.addEventListener(ORGANIZATION_CHANGED_EVENT, schedule);
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener(CLOUD_AUTH_EVENT, refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+      window.removeEventListener(ORGANIZATION_CHANGED_EVENT, schedule);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener(CLOUD_AUTH_EVENT, refresh);
+    };
   }, [screen, bookId]);
 
   const openBook = (id: string) => {

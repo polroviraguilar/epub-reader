@@ -6,6 +6,7 @@ import { DEFAULT_SHORTCUTS } from '../defaultSettings';
 import { mergeReaderPreferences } from '../utils/preferences';
 import { createId } from '../utils/id';
 import { amendReadingPosition, newProgressStamp, observeProgressStamps, saveNarrationPosition, saveReadingPosition } from '../cloud/progress';
+import { toggleBookBookmark } from '../cloud/organizationLocal';
 import { shouldPersistRelocation } from '../cloud/progressModel';
 import {
   buildNarrationBlocks,
@@ -1004,14 +1005,12 @@ const scrollVertically = (
   };
 
   const toggleBookmark = async () => {
-    if (!currentCfiRef.current || !record) return;
-    if (record.bookmarkCfi === currentCfiRef.current) {
-      await db.books.update(bookId, { bookmarkCfi: undefined });
-      addToast('S’ha eliminat el punt de llibre.');
-    } else {
-      await db.books.update(bookId, { bookmarkCfi: currentCfiRef.current });
-      addToast(record.bookmarkCfi ? 'S’ha substituït el punt de llibre.' : 'S’ha afegit el punt de llibre.');
-    }
+    const cfi = currentCfiRef.current;
+    if (!cfi || !record) return;
+    try {
+      const action = await toggleBookBookmark(bookId, cfi);
+      addToast(action === 'removed' ? 'S’ha eliminat el punt de llibre.' : action === 'replaced' ? 'S’ha substituït el punt de llibre.' : 'S’ha afegit el punt de llibre.');
+    } catch { addToast('No s’ha pogut desar el punt de llibre.', 'error'); }
   };
 
   const goToBookmark = async () => {

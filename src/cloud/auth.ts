@@ -60,6 +60,13 @@ function getSaved(): CloudSession | null {
 function save(session: CloudSession) { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); }
 export const CLOUD_AUTH_EVENT = 'folio-auth-changed';
 export function hasCloudSession(): boolean { try { return Boolean(getSaved()); } catch { return false; } }
+// Capture an opaque session identity, without exposing the bearer token.
+export function captureCloudSession(): (()=>boolean)|null {
+  try {
+    const saved=getSaved();if(!saved)return null;
+    return ()=>{try{return getSaved()?.token===saved.token;}catch{return false;}};
+  }catch{return null;}
+}
 export class CloudApiError extends Error { constructor(public code: string, public status: number) { super(code); } }
 export async function cloudFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const saved = getSaved();

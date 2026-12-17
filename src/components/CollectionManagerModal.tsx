@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { db } from '../db';
+import { addOrganizationCollection, renameOrganizationCollection, deleteOrganizationCollection } from '../cloud/organizationLocal';
 import type { CollectionRecord } from '../types';
-import { createId } from '../utils/id';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 
@@ -20,39 +19,29 @@ export function CollectionManagerModal({ open, collections, onClose, onMessage }
   const addCollection = async () => {
     const cleanName = name.trim();
     if (!cleanName) return;
-    const duplicate = collections.some(
-      (collection) => collection.name.toLocaleLowerCase('ca') === cleanName.toLocaleLowerCase('ca')
-    );
-    if (duplicate) {
-      onMessage('Ja existeix una col·lecció amb aquest nom.');
-      return;
-    }
-    await db.collections.add({ id: createId('collection'), name: cleanName, createdAt: Date.now() });
-    setName('');
-    onMessage('S’ha creat la col·lecció.');
+    try {
+      const result = await addOrganizationCollection(cleanName);
+      if (result.existing) { onMessage('Ja existeix una col·lecció amb aquest nom.'); return; }
+      setName('');
+      onMessage('S’ha creat la col·lecció.');
+    } catch (e) { onMessage(e instanceof Error ? e.message : 'No s’ha pogut crear la col·lecció.'); }
   };
 
   const renameCollection = async (id: string) => {
     const cleanName = editingName.trim();
     if (!cleanName) return;
-    await db.collections.update(id, { name: cleanName });
-    setEditingId(undefined);
-    onMessage('S’ha reanomenat la col·lecció.');
+    try {
+      await renameOrganizationCollection(id, cleanName);
+      setEditingId(undefined);
+      onMessage('S’ha reanomenat la col·lecció.');
+    } catch (e) { onMessage(e instanceof Error ? e.message : 'No s’ha pogut reanomenar la col·lecció.'); }
   };
 
   const removeCollection = async (id: string) => {
-    await db.transaction('rw', [db.collections, db.books], async () => {
-      await db.collections.delete(id);
-      const books = await db.books.where('collectionIds').equals(id).toArray();
-      await Promise.all(
-        books.map((book) =>
-          db.books.update(book.id, {
-            collectionIds: book.collectionIds.filter((collectionId) => collectionId !== id)
-          })
-        )
-      );
-    });
-    onMessage('S’ha eliminat la col·lecció; els llibres es conserven.');
+    try {
+      await deleteOrganizationCollection(id);
+      onMessage('S’ha eliminat la col·lecció; els llibres es conserven.');
+    } catch (e) { onMessage(e instanceof Error ? e.message : 'No s’ha pogut eliminar la col·lecció.'); }
   };
 
   return (
@@ -60,6 +49,7 @@ export function CollectionManagerModal({ open, collections, onClose, onMessage }
       <div className="inline-form">
         <input
           value={name}
+          maxLength={150}
           onChange={(event) => setName(event.target.value)}
           placeholder="Nom de la col·lecció"
           onKeyDown={(event) => {
@@ -86,6 +76,7 @@ export function CollectionManagerModal({ open, collections, onClose, onMessage }
               <input
                 autoFocus
                 value={editingName}
+                maxLength={150}
                 onChange={(event) => setEditingName(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') void renameCollection(collection.id);

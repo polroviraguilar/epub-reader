@@ -1,3 +1,4 @@
+import { organizationRoute } from './organization.js';
 import { statsRoute } from "./stats.js";
 import { libraryRoute } from './library.js';
 import { isProgressPath, progressRoute } from './progress.js';
@@ -195,6 +196,7 @@ export default {
         if (current) await env.DB.prepare('DELETE FROM auth_sessions WHERE token_hash=?').bind(current.hash).run();
         return json({ ok: true }, 200, origin);
       }
+      if (url.pathname === '/library/organization') return await organizationRoute(request, env, url, origin, await session(request, env), json);
       if (url.pathname === "/library/sessions") return await statsRoute(request, env, url, origin, await session(request, env), json);
       if (isProgressPath(url.pathname)) return await progressRoute(request, env, url, origin, await session(request, env), json);
       if (url.pathname.startsWith('/library/')) return await libraryRoute(request, env, url, origin, await session(request, env), json, headers);

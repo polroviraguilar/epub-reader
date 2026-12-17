@@ -46,7 +46,7 @@ export function CloudAccount() {
         {state.kind === 'signed-in' ? <>
           <h3>{state.user.name}</h3><p className="folio-account-email">{state.user.email}</p>
           <div className="folio-account-status"><Icon name="check" size={17}/> Sessió verificada amb Google</div>
-          <p>La biblioteca es sincronitza automàticament. Els EPUB es descarreguen quan els obres. El punt de lectura i de narració es comparteix entre dispositius. Les estadístiques encara són locals.</p>
+          <p>La biblioteca es sincronitza automàticament. Els EPUB es descarreguen quan els obres. El punt de lectura i de narració es comparteix entre dispositius. També es comparteixen les estadístiques, els favorits, les col·leccions, les etiquetes i els punts de llibre.</p>
           <button type="button" className="button button--secondary" disabled={busy} onClick={() => void act('logout')}>{busy ? 'Tancant…' : 'Tanca la sessió'}</button>
         </> : state.kind === 'checking' ? <><h3>Verificant la sessió…</h3><p>Connectant amb el servidor de Folio.</p></> : <>
           <h3>La teva biblioteca. A tot arreu.</h3>

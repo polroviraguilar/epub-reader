@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { db } from '../db';
+import { addOrganizationCollection, saveBookDetails } from '../cloud/organizationLocal';
 import type { BookRecord, CollectionRecord } from '../types';
-import { createId } from '../utils/id';
 import { BookCover } from './BookCover';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
@@ -22,6 +21,7 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
   const [coverBlob, setCoverBlob] = useState<Blob>();
   const [newCollection, setNewCollection] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!book) return;
@@ -31,6 +31,7 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
     setCollectionIds(book.collectionIds);
     setCoverBlob(book.coverBlob);
     setNewCollection('');
+    setError('');
   }, [book, open]);
 
   if (!book) return null;
@@ -44,17 +45,12 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
   const createCollection = async () => {
     const name = newCollection.trim();
     if (!name) return;
-    const existing = await db.collections
-      .filter((collection) => collection.name.toLocaleLowerCase('ca') === name.toLocaleLowerCase('ca'))
-      .first();
-    if (existing) {
-      setCollectionIds((current) => Array.from(new Set([...current, existing.id])));
-    } else {
-      const id = createId('collection');
-      await db.collections.add({ id, name, createdAt: Date.now() });
-      setCollectionIds((current) => [...current, id]);
-    }
-    setNewCollection('');
+    try {
+      setError('');
+      const result = await addOrganizationCollection(name);
+      setCollectionIds(current => Array.from(new Set([...current, result.id])));
+      setNewCollection('');
+    } catch (e) { setError(e instanceof Error ? e.message : 'No s’ha pogut crear la col·lecció.'); }
   };
 
   const save = async () => {
@@ -63,22 +59,20 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
     if (!cleanTitle || !cleanAuthor) return;
     setSaving(true);
     try {
-      await db.books.update(book.id, {
-        title: cleanTitle,
-        author: cleanAuthor,
-        coverBlob,
-        tags: Array.from(
-          new Set(
-            tags
-              .split(',')
-              .map((tag) => tag.trim())
-              .filter(Boolean)
-          )
-        ),
-        collectionIds
+      setError('');
+      const nextTags = Array.from(new Set(tags.split(',').map(tag => tag.trim()).filter(Boolean)));
+      // An untouched field in an open editor must not overwrite remote changes.
+      await saveBookDetails(book.id, {
+        ...(cleanTitle !== book.title ? {title: cleanTitle} : {}),
+        ...(cleanAuthor !== book.author ? {author: cleanAuthor} : {}),
+        ...(coverBlob !== book.coverBlob ? {coverBlob} : {}),
+        ...(JSON.stringify(nextTags) !== JSON.stringify(book.tags) ? {tags: nextTags} : {}),
+        ...(JSON.stringify(collectionIds) !== JSON.stringify(book.collectionIds) ? {collectionIds} : {})
       });
       onSaved('S’han desat les dades del llibre.');
       onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No s’ha pogut desar el llibre.');
     } finally {
       setSaving(false);
     }
@@ -120,6 +114,7 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
           ) : null}
         </div>
         <div className="form-stack">
+          {error && <p role="alert" className="help-text">{error}</p>}
           <label className="field">
             <span>Títol</span>
             <input value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -150,6 +145,7 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
             <div className="inline-form">
               <input
                 value={newCollection}
+                maxLength={150}
                 onChange={(event) => setNewCollection(event.target.value)}
                 placeholder="Nom de la col·lecció"
                 onKeyDown={(event) => {

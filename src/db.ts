@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+import type { OrganizationEvent } from './cloud/organizationModel';
 import { DEFAULT_APP_SETTINGS } from './defaultSettings';
 import type {
   AppSettings,
@@ -14,6 +15,7 @@ class ReaderDatabase extends Dexie {
   settings!: EntityTable<AppSettings, 'id'>;
   bookSettings!: EntityTable<BookSettings, 'bookId'>;
   sessions!: EntityTable<ReadingSession, 'id'>;
+  organization!: EntityTable<OrganizationEvent, 'key'>;
 
   constructor() {
     super('lector-epub-local');
@@ -25,6 +27,13 @@ class ReaderDatabase extends Dexie {
       settings: 'id',
       bookSettings: 'bookId',
       sessions: 'id, bookId, startedAt, endedAt'
+    });
+
+    // Collections have stable IDs. Concurrent creation of two equally named
+    // collections must not block synchronization of either record.
+    this.version(2).stores({
+      collections: 'id, name, createdAt',
+      organization: 'key'
     });
 
     this.on('populate', async (transaction) => {

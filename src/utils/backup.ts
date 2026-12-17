@@ -10,6 +10,8 @@ import type {
 import { createId } from './id';
 import { ensureLocalEpub } from '../cloud/library';
 import { backupProgressPatch } from '../cloud/progressModel';
+import { collectionKey, legacyBookEvents, parseOrganizationKey, validOrganizationEvent, type OrganizationEvent } from '../cloud/organizationModel';
+import { mergeOrganizationInTransaction, projectOrganizationInTransaction, seedOrganization, seedOrganizationInTransaction } from '../cloud/organizationLocal';
 
 interface BackupBook extends Omit<BookRecord, 'fileBlob' | 'coverBlob'> {
   epubPath: string;
@@ -25,6 +27,7 @@ interface BackupManifest {
   settings: AppSettings[];
   bookSettings: BookSettings[];
   sessions: ReadingSession[];
+  organization?: OrganizationEvent[];
 }
 
 interface PreparedBackupBook {
@@ -44,13 +47,15 @@ export async function exportBackup(): Promise<Blob> {
   for (const book of await db.books.toArray()) {
     if (book.fileBlob.size === 0) await ensureLocalEpub(book.id);
   }
-  const [books, collections, settings, bookSettings, sessions] = await Promise.all([
+  await seedOrganization();
+  const [books, collections, settings, bookSettings, sessions, organization] = await db.transaction('r', [db.books, db.collections, db.settings, db.bookSettings, db.sessions, db.organization], () => Promise.all([
     db.books.toArray(),
     db.collections.toArray(),
     db.settings.toArray(),
     db.bookSettings.toArray(),
-    db.sessions.toArray()
-  ]);
+    db.sessions.toArray(),
+    db.organization.toArray()
+  ]));
 
   const zip = new JSZip();
   const backupBooks: BackupBook[] = [];
@@ -76,7 +81,8 @@ export async function exportBackup(): Promise<Blob> {
     collections,
     settings,
     bookSettings,
-    sessions
+    sessions,
+    organization
   };
 
   zip.file('manifest.json', JSON.stringify(manifest, null, 2));
@@ -101,6 +107,9 @@ function assertManifest(value: unknown): asserts value is BackupManifest {
   }
   if (record.sessions !== undefined && !Array.isArray(record.sessions)) {
     throw new Error('Les sessions de lectura de la còpia no són vàlides.');
+  }
+  if(record.organization!==undefined&&(!Array.isArray(record.organization)||!record.organization.every(validOrganizationEvent))){
+    throw new Error('Les dades d’organització de la còpia no són vàlides.');
   }
 }
 
@@ -148,8 +157,9 @@ export async function importBackup(file: File): Promise<BackupImportSummary> {
 
   await db.transaction(
     'rw',
-    [db.books, db.collections, db.settings, db.bookSettings, db.sessions],
+    [db.books, db.collections, db.settings, db.bookSettings, db.sessions, db.organization],
     async () => {
+      await seedOrganizationInTransaction();
       const existingBooks = await db.books.toArray();
       const hashToBook = new Map(existingBooks.map((book) => [book.hash, book]));
       const occupiedBookIds = new Set(existingBooks.map((book) => book.id));
@@ -161,11 +171,19 @@ export async function importBackup(file: File): Promise<BackupImportSummary> {
       );
       const occupiedCollectionIds = new Set(existingCollections.map((collection) => collection.id));
       const collectionIdMap = new Map<string, string>();
+      const stampedCollections = new Set((manifest.organization??[]).filter(event => event.key.startsWith('c:')).map(event=>event.key));
+      const legacyOrganization: OrganizationEvent[] = [];
 
       for (const collection of manifest.collections ?? []) {
+        // An older copy must not resurrect a collection removed on this device.
+        const recorded = await db.organization.get(collectionKey(collection.id));
+        if (recorded?.value===null || (stampedCollections.has(collectionKey(collection.id)) && occupiedCollectionIds.has(collection.id))) {
+          collectionIdMap.set(collection.id, collection.id);
+          continue;
+        }
         const key = collection.name.trim().toLocaleLowerCase('ca');
         const existing = collectionNameMap.get(key);
-        if (existing) {
+        if (existing && !stampedCollections.has(collectionKey(collection.id))) {
           collectionIdMap.set(collection.id, existing.id);
           continue;
         }
@@ -194,13 +212,13 @@ export async function importBackup(file: File): Promise<BackupImportSummary> {
 
         if (duplicate) {
           // A stale backup must not overwrite more recent synced reading data.
-          const {currentCfi:_cfi,progress:_progress,status:_status,lastReadAt:_last,startedAt:_start,finishedAt:_finish,positionStamp:_ps,narrationPosition:_np,narrationStamp:_ns,...otherMetadata}=metadata;
+          const {currentCfi:_cfi,progress:_progress,status:_status,lastReadAt:_last,startedAt:_start,finishedAt:_finish,positionStamp:_ps,narrationPosition:_np,narrationStamp:_ns,favorite:_favorite,tags:_tags,collectionIds:_members,bookmarkCfi:_mark,...otherMetadata}=metadata;
           const incoming:BookRecord={...metadata,id:duplicate.id,hash:backupHash,fileBlob,coverBlob,collectionIds:mappedCollectionIds};
           const readingPatch=backupProgressPatch(duplicate,incoming);
+          legacyOrganization.push(...legacyBookEvents(incoming));
           await db.books.update(duplicate.id, {
             ...otherMetadata,
             ...readingPatch,
-            collectionIds: mappedCollectionIds,
             coverBlob,
             ...(duplicate.fileBlob.size === 0 ? {fileBlob: new Blob([fileBlob], {type: 'application/epub+zip'})} : {})
           });
@@ -224,6 +242,27 @@ export async function importBackup(file: File): Promise<BackupImportSummary> {
         bookIdMap.set(backupId, id);
         summary.importedBooks += 1;
       }
+
+      // Restore real organization stamps and tombstones from newer backups.
+      // Legacy values only seed a missing stream; equal stamps keep local data.
+      await mergeOrganizationInTransaction(legacyOrganization);
+      if (manifest.organization) {
+        const events: OrganizationEvent[]=[];
+        for (const event of manifest.organization) {
+          const key=parseOrganizationKey(event.key);
+          if(!key)continue;
+          if(key.kind==='collection'){
+            events.push({...event,key:collectionKey(collectionIdMap.get(key.collectionId)??key.collectionId)});
+          }else if(hashToBook.has(key.hash)){
+            const value=key.field==='membership'&&Array.isArray(event.value)
+              ? Array.from(new Set(event.value.map(id=>collectionIdMap.get(id)??id))) : event.value;
+            events.push({...event,value});
+          }
+        }
+        await mergeOrganizationInTransaction(events);
+      }
+      await seedOrganizationInTransaction();
+      await projectOrganizationInTransaction();
 
       for (const bookSetting of manifest.bookSettings ?? []) {
         const mappedBookId = bookIdMap.get(bookSetting.bookId);

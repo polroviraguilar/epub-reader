@@ -14,6 +14,8 @@ import { CollectionManagerModal } from './CollectionManagerModal';
 import { Icon } from './Icon';
 import { CloudAccount } from './CloudAccount';
 import { hasCloudSession } from '../cloud/auth';
+import { toggleFavorite } from '../cloud/organizationLocal';
+import { bookKey } from '../cloud/organizationModel';
 import { useLibrarySync } from '../cloud/useLibrarySync';
 import { Modal } from './Modal';
 import { ShortcutEditorModal } from './ShortcutEditorModal';
@@ -42,6 +44,9 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [collectionFilter, setCollectionFilter] = useState('all');
+  useEffect(() => {
+    if (collectionFilter !== 'all' && !collections.some(c => c.id === collectionFilter)) setCollectionFilter('all');
+  }, [collections, collectionFilter]);
   const [sortKey, setSortKey] = useState<SortKey>('lastReadAt');
   const [sortAscending, setSortAscending] = useState(false);
   const [view, setView] = useState<LibraryView>('grid');
@@ -74,7 +79,8 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
       if (
         normalizedQuery &&
         !book.title.toLocaleLowerCase('ca').includes(normalizedQuery) &&
-        !book.author.toLocaleLowerCase('ca').includes(normalizedQuery)
+        !book.author.toLocaleLowerCase('ca').includes(normalizedQuery) &&
+        !book.tags.some(tag => tag.toLocaleLowerCase('ca').includes(normalizedQuery))
       ) {
         return false;
       }
@@ -145,10 +151,11 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
       addToast('L’eliminació de llibres al núvol es protegirà fins que el progrés i les estadístiques estiguin sincronitzats.', 'warning');
       setDeletingBook(undefined); return;
     }
-    await db.transaction('rw', [db.books, db.bookSettings, db.sessions], async () => {
+    await db.transaction('rw', [db.books, db.bookSettings, db.sessions, db.organization], async () => {
       await db.books.delete(deletingBook.id);
       await db.bookSettings.delete(deletingBook.id);
       await db.sessions.where('bookId').equals(deletingBook.id).delete();
+      await db.organization.bulkDelete((['favorite','tags','membership','bookmark'] as const).map(field=>bookKey(deletingBook.hash,field)));
     });
     addToast(`S’ha eliminat «${deletingBook.title}».`);
     setDeletingBook(undefined);
@@ -248,8 +255,8 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Cerca per títol o autor"
-                aria-label="Cerca per títol o autor"
+                placeholder="Cerca per títol, autor o etiqueta"
+                aria-label="Cerca per títol, autor o etiqueta"
               />
               {query ? (
                 <button className="icon-button" type="button" onClick={() => setQuery('')} aria-label="Neteja la cerca">
@@ -330,7 +337,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
                 key={book.id}
                 book={book}
                 onOpen={() => onOpenBook(book.id)}
-                onToggleFavorite={() => void db.books.update(book.id, { favorite: !book.favorite })}
+                onToggleFavorite={() => void toggleFavorite(book.id).catch(() => addToast('No s’ha pogut actualitzar el favorit.', 'error'))}
                 onEdit={() => setEditingBook(book)}
                 onDelete={() => setDeletingBook(book)}
               />
@@ -346,7 +353,7 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
                 key={book.id}
                 book={book}
                 onOpen={() => onOpenBook(book.id)}
-                onToggleFavorite={() => void db.books.update(book.id, { favorite: !book.favorite })}
+                onToggleFavorite={() => void toggleFavorite(book.id).catch(() => addToast('No s’ha pogut actualitzar el favorit.', 'error'))}
                 onEdit={() => setEditingBook(book)}
                 onDelete={() => setDeletingBook(book)}
               />
