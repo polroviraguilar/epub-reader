@@ -21,7 +21,7 @@ async function fixture(){
   sqlite.prepare('INSERT INTO auth_users(sub,email,name,refresh_token_encrypted,updated_at) VALUES (?,?,?,?,?)').run(sub,email,'Reader',encrypted,Date.now());
   const session=randomBytes(32).toString('base64url');
   sqlite.prepare('INSERT INTO auth_sessions(token_hash,sub,created_at,expires_at) VALUES (?,?,?,?)').run(createHash('sha256').update(session).digest('base64url'),sub,Date.now(),Date.now()+600000);
-  const env={DB,GOOGLE_CLIENT_ID:'test-client',GOOGLE_CLIENT_SECRET:'test-secret',GOOGLE_REDIRECT_URI:`${api}/auth/google/callback`,ALLOWED_EMAIL:email,TOKEN_ENCRYPTION_KEY:keyBytes.toString('base64url'),FRONTEND_URLS:`${origin}/epub-reader/`};
+  const env={DB,GOOGLE_CLIENT_ID:'test-client',GOOGLE_CLIENT_SECRET:'test-secret',GOOGLE_REDIRECT_URI:`${api}/auth/google/callback`,ALLOWED_EMAIL:email,TOKEN_ENCRYPTION_KEY:keyBytes.toString('base64url'),FRONTEND_URLS:`${origin}/the-archive/`};
   const data=Buffer.from('test-epub-content');
   const book={hash:hash(data),title:'Test EPUB',author:'Example',fileName:'Test.epub',fileSize:data.length,importedAt:1700000000000,thumbnail:null};
   const cloud=new Map(),resumables=new Map();let sequence=0,uploaded=0,refreshError=false,failUpload=false;

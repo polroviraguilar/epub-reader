@@ -25,7 +25,7 @@ function fixture(){
   const book=sqlite.prepare('INSERT INTO library_books(sub,hash,drive_id,file_name,file_size,title,author,imported_at,ready) VALUES (?,?,?,?,?,?,?,?,?)');
   const insert=(h,ready=1,owner=sub)=>book.run(owner,h,`${owner}-${h}`,`${h}.epub`,100,'Book','Author',now,ready);
   insert(hash);insert(reserved,0);insert(otherHash,1,'other-sub');
-  const env={DB,GOOGLE_CLIENT_ID:'test-client',GOOGLE_CLIENT_SECRET:'test-secret',GOOGLE_REDIRECT_URI:`${api}/auth/google/callback`,ALLOWED_EMAIL:email,TOKEN_ENCRYPTION_KEY:randomBytes(32).toString('base64url'),FRONTEND_URLS:`${origin}/epub-reader/`};
+  const env={DB,GOOGLE_CLIENT_ID:'test-client',GOOGLE_CLIENT_SECRET:'test-secret',GOOGLE_REDIRECT_URI:`${api}/auth/google/callback`,ALLOWED_EMAIL:email,TOKEN_ENCRYPTION_KEY:randomBytes(32).toString('base64url'),FRONTEND_URLS:`${origin}/the-archive/`};
   const call=(path,{method='GET',body,token=first,from=origin}={})=>worker.fetch(new Request(`${api}${path}`,{method,headers:{Origin:from,...(token?{Authorization:`Bearer ${token}`}:{}) ,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined}),env);
   const push=(body,token=first,h=hash)=>call(`/library/books/${h}/progress`,{method:'POST',body,token});
   return {sqlite,first,second,other,call,push,insert,close:()=>sqlite.close()};

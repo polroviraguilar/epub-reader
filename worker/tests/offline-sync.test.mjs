@@ -62,7 +62,7 @@ test('stats model rejects corrupt and extra fields, stale reading checkpoints ne
 
 test('service worker only caches static app assets and serves the shell offline',async()=>{
  const vm=await import('node:vm');
- const scope='https://example.test/epub-reader/',prefix='lector-epub-v3:'+scope+':';
+ const scope='https://example.test/the-archive/',prefix='lector-epub-v3:'+scope+':';
  const events=new Map(),storage=new Map([[prefix+'old',new Map()],['another-project',new Map()]]);
  const cached=[];
  const cacheFor=name=>{

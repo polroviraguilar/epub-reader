@@ -8,7 +8,7 @@ import worker from '../index.js';
 // Runs the actual Worker code against SQLite and simulated Google HTTP responses.
 // This is a local integration test, not a live Cloudflare/Google test.
 const origin = 'https://polroviraguilar.github.io';
-const returnUrl = `${origin}/epub-reader/`;
+const returnUrl = `${origin}/the-archive/`;
 const api = 'https://example.workers.dev';
 const email = 'reader@example.test';
 const scope = 'openid email profile https://www.googleapis.com/auth/drive.file';
