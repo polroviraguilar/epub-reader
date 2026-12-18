@@ -32,7 +32,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 interface LibraryPageProps {
-  onOpenBook: (bookId: string, book?: BookRecord) => void;
+  onOpenBook: (bookId: string, book?: BookRecord, bookmark?:boolean) => void;
   onOpenStats: () => void;
   addToast: (text: string, kind?: ToastMessage['kind']) => void;
 }
@@ -301,8 +301,8 @@ export function LibraryPage({ onOpenBook, onOpenStats, addToast }: LibraryPagePr
         </>}
         {view==='grid'&&collectionFilter==='all'&&collections.length>0&&<section className="v4-personal-shelves"><div className="v4-section-heading"><h2>Les teves estanteries</h2><button className="text-button" onClick={()=>setCollectionsOpen(true)}>Gestiona totes <Icon name="chevron-right" size={15}/></button></div><div className="archive-shelves">{collections.map(c=>({c,items:visibleBooks.filter(b=>b.collectionIds.includes(c.id))})).filter(({items})=>!filtered||items.length>0).map(({c,items})=><Shelf key={c.id} title={c.name} books={items} onSelect={book=>setDetailId(book.id)} onManage={()=>setOrganizer({mode:'shelf',shelf:c})} onExpand={()=>setCollectionFilter(c.id)}/>)}</div></section>}
       </main>
-      <footer className="app-footer v4-footer"><span>The Archive · V4.0.4</span><button className={`archive-sync-status archive-sync-status--${sync.result.kind}`} onClick={sync.refresh} disabled={sync.busy} aria-live="polite"><span className={sync.busy?'archive-sync-indicator is-busy':'archive-sync-indicator'}/>{sync.busy?'Sincronitzant…':sync.result.message}</button><span>{books.length? `Importació: ${formatDate(Math.max(...books.map(b=>b.importedAt)))}`:'Lectura sense connexió'}</span></footer>
-      {selectedBook&&!editingBook&&!deletingBook&&<BookDetails key={selectedBook.id} book={selectedBook} collections={collections} downloading={downloading.has(selectedBook.id)} onClose={()=>setDetailId(undefined)} onRead={()=>onOpenBook(selectedBook.id,selectedBook)} onFavorite={()=>void toggleFavorite(selectedBook.id).catch(()=>addToast('No s’ha pogut actualitzar el favorit.','error'))} onDownload={()=>void downloadForOffline(selectedBook)} onEdit={()=>setEditingBook(selectedBook)} onDelete={()=>setDeletingBook(selectedBook)}/>}
+      <footer className="app-footer v4-footer"><span>The Archive · V4.0.5</span><button className={`archive-sync-status archive-sync-status--${sync.result.kind}`} onClick={sync.refresh} disabled={sync.busy} aria-live="polite"><span className={sync.busy?'archive-sync-indicator is-busy':'archive-sync-indicator'}/>{sync.busy?'Sincronitzant…':sync.result.message}</button><span>{books.length? `Importació: ${formatDate(Math.max(...books.map(b=>b.importedAt)))}`:'Lectura sense connexió'}</span></footer>
+      {selectedBook&&!editingBook&&!deletingBook&&<BookDetails key={selectedBook.id} book={selectedBook} collections={collections} downloading={downloading.has(selectedBook.id)} onClose={()=>setDetailId(undefined)} onRead={()=>onOpenBook(selectedBook.id,selectedBook)} onBookmark={()=>onOpenBook(selectedBook.id,selectedBook,true)} onFavorite={()=>void toggleFavorite(selectedBook.id).catch(()=>addToast('No s’ha pogut actualitzar el favorit.','error'))} onDownload={()=>void downloadForOffline(selectedBook)} onEdit={()=>setEditingBook(selectedBook)} onDelete={()=>setDeletingBook(selectedBook)}/>}
       {organizer&&<ShelfOrganizer key={organizer.shelf?.id??organizer.mode} {...organizer} books={books} collections={collections} genres={genres} onClose={()=>setOrganizer(undefined)} onSaved={addToast}/>}
       {isDragging ? (
         <div className="drop-overlay">

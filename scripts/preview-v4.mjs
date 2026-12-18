@@ -23,13 +23,13 @@ const server=http.createServer(async(req,res)=>{
     if(!actual||!actual.startsWith(root+path.sep)){res.writeHead(404);res.end();return;}
     const info=await stat(actual);
     if(!info.isFile()){res.writeHead(404);res.end();return;}
-    res.writeHead(200,{'Content-Type':types[path.extname(actual).toLowerCase()]??'application/octet-stream','Content-Length':info.size,'Cache-Control':'no-store','X-The-Archive-Version':'4.0.4','X-Content-Type-Options':'nosniff'});
+    res.writeHead(200,{'Content-Type':types[path.extname(actual).toLowerCase()]??'application/octet-stream','Content-Length':info.size,'Cache-Control':'no-store','X-The-Archive-Version':'4.0.5','X-Content-Type-Options':'nosniff'});
     if(req.method==='HEAD'){res.end();return;}
     createReadStream(actual).on('error',()=>res.destroy()).pipe(res);
   }catch{if(!res.headersSent)res.writeHead(400);res.end();}
 });
-server.on('error',error=>{console.error('No s’ha pogut iniciar The Archive V4.0.4:',error.message);if(error.code==='EADDRINUSE')console.error('Port 4174 ocupat. Tanca el servidor de la prova anterior abans de continuar.');process.exit(1);});
+server.on('error',error=>{console.error('No s’ha pogut iniciar The Archive V4.0.5:',error.message);if(error.code==='EADDRINUSE')console.error('Port 4174 ocupat. Tanca el servidor de la prova anterior abans de continuar.');process.exit(1);});
 server.listen(port,host,()=>{
-  console.log('The Archive V4.0.4 — '+url+'\nTanca aquesta finestra o prem Ctrl+C per aturar el servidor.');
-  if(process.argv.includes('--open')&&process.platform==='win32')execFile('rundll32.exe',['url.dll,FileProtocolHandler',url+'?rev=4.0.4'],()=>{});
+  console.log('The Archive V4.0.5 — '+url+'\nTanca aquesta finestra o prem Ctrl+C per aturar el servidor.');
+  if(process.argv.includes('--open')&&process.platform==='win32')execFile('rundll32.exe',['url.dll,FileProtocolHandler',url+'?rev=4.0.5'],()=>{});
 });

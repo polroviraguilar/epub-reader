@@ -1,0 +1,22 @@
+.detail-bookmark{width:100%;margin-top:8px;min-height:44px;justify-content:center}
+@media(max-width:760px){
+ .archive-v4-header{padding: max(8px,env(safe-area-inset-top)) 12px 8px;gap:6px 8px}
+ .v4-brand{font-size:clamp(1.25rem,5.4vw,1.8rem)}
+ .v4-main{padding:16px 12px 30px}.v4-heading{gap:8px;margin-bottom:16px}.v4-heading h1{margin-bottom:5px}
+ .v4-continue-section,.shelf-section{margin-bottom:18px}.v4-filters{margin-bottom:18px;gap:8px;padding-block:8px 12px}
+ .v4-filter-chip{min-height:38px}.v4-filter-bottom select{min-height:44px;font-size:16px}.v4-header-search input{font-size:16px}
+ .shelf-rail{grid-auto-columns:clamp(88px,27vw,126px);gap:10px;padding-inline:12px}.shelf-actions .text-button{min-height:40px}
+ .reader-shell{--reader-top:92px;--reader-bottom:68px;height:100dvh;min-width:0;grid-template-rows:auto minmax(0,1fr) auto;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+ .reader-shell .reader-header{min-width:0;grid-template-rows:34px 44px;padding:3px 6px;overflow:visible}
+ .reader-shell .reader-toolbar{justify-content:flex-start;overflow-x:auto;scrollbar-width:none;gap:0;min-width:0}
+ .reader-shell .reader-toolbar .icon-button,.reader-shell .reader-toolbar .bookmark-jump{display:inline-flex;flex:0 0 44px;min-width:44px;height:44px;justify-content:center}
+ .reader-toolbar .bookmark-jump span{display:none}.reader-toolbar .toolbar-separator{flex-shrink:0}
+ .reader-shell .reader-stage{padding:4px 5px 7px}.reader-shell .reader-footer{width:calc(100% - 10px);min-height:56px;padding:4px 6px;margin-bottom:4px;gap:5px}
+ .reader-shell .reader-footer .icon-button{min-width:36px;min-height:40px}
+ .reader-shell .reader-side-panel{position:absolute;top:auto;bottom:env(safe-area-inset-bottom);left:0;right:0;width:100%;max-height:82dvh;border-radius:18px 18px 0 0;overflow:auto;overscroll-behavior:contain}
+ .reader-side-panel input,.reader-side-panel select{font-size:16px}
+ .volume-backdrop{padding:8px 10px}.modal-card--volume{width:calc(100vw - 24px)}.open-volume{height:min(780px,calc(100dvh - 38px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+ .volume-page{padding:13px 17px;gap:7px}.volume-title-content .volume-cover{width:min(30%,90px)}.volume-title-content h2{font-size:clamp(1.25rem,5.5vw,1.8rem)}
+ .stats-main{padding:16px 12px 28px}.stats-panel{padding:14px 10px}.journal-footer{flex-wrap:wrap}
+ .reader-shell.is-focus-mode{grid-template-rows:minmax(0,1fr)}
+}

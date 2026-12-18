@@ -12,7 +12,7 @@ import { mergeReaderPreferences } from '../utils/preferences';
 import { createId } from '../utils/id';
 import { amendReadingPosition, newProgressStamp, observeProgressStamps, saveNarrationPosition, saveReadingPosition } from '../cloud/progress';
 import { STATS_CHANGED_EVENT, useLibrarySync } from '../cloud/useLibrarySync';
-import { toggleBookBookmark, saveBookDetails } from '../cloud/organizationLocal';
+import { saveBookDetails } from '../cloud/organizationLocal';
 import { shouldPersistRelocation } from '../cloud/progressModel';
 import {
   buildNarrationBlocks,
@@ -42,6 +42,7 @@ import { ReaderVoicePanel } from './ReaderVoicePanel';
 interface ReaderPageProps {
   bookId: string;
   remoteAhead?: boolean;
+  resumeBookmark?: boolean;
   onBack: () => void;
   addToast: (text: string, kind?: ToastMessage['kind']) => void;
 }
@@ -154,13 +155,15 @@ function currentContents(rendition: EpubRendition | undefined, href?: string): a
   );
 }
 
-export function ReaderPage({ bookId, onBack, addToast, remoteAhead }: ReaderPageProps) {
+export function ReaderPage({ bookId, onBack, addToast, remoteAhead, resumeBookmark }: ReaderPageProps) {
   const sync = useLibrarySync();
   const record = useLiveQuery(() => db.books.get(bookId), [bookId], null);
   const appSettings = useLiveQuery(async () => (await db.settings.get('global')) ?? ensureAppSettings(), []);
   const bookSettings = useLiveQuery(() => db.bookSettings.get(bookId), [bookId]);
   const viewerRef = useRef<HTMLDivElement>(null);
   const paperRef=useRef<HTMLDivElement>(null);
+  const clickedCfiRef=useRef<string|undefined>(undefined);
+  const initialBookmarkRef=useRef(resumeBookmark);
   const selectedCfiRef=useRef<string|undefined>(undefined);
   const readerRootRef = useRef<HTMLDivElement>(null);
   const epubBookRef = useRef<EpubBook | undefined>(undefined);
@@ -503,7 +506,7 @@ const animateNarrationScroll = (
     const inputEvents = new AbortController();
     const viewer = viewerRef.current;
     viewer.innerHTML = '';
-    const noteInput = () => markNavigation();
+    const noteInput = () => {clickedCfiRef.current=undefined;markNavigation();};
     const noteScrollKey = (event: Event) => {
       if (['PageUp','PageDown','ArrowUp','ArrowDown','Home','End',' '].includes((event as KeyboardEvent).key)) markNavigation();
     };
@@ -690,7 +693,7 @@ resizeObserver.observe(viewer);
         * Només reaccionem al botó principal del ratolí.
         * Així evitem problemes amb el clic dret.
         */
-        if (!ttsSupported || event.button !== 0) {
+        if (event.button !== 0) {
           return;
         }
 
@@ -732,6 +735,14 @@ resizeObserver.observe(viewer);
         /*
         * Tornem a construir els blocs del capítol visible.
         */
+        try {
+          const doc = document as Document & {caretPositionFromPoint?: (x:number,y:number)=>{offsetNode:Node;offset:number}|null};
+          const caret = doc.caretPositionFromPoint?.(event.clientX,event.clientY);
+          const range = caret ? doc.createRange() : doc.caretRangeFromPoint?.(event.clientX,event.clientY);
+          if(caret && range){range.setStart(caret.offsetNode,caret.offset);range.collapse(true);}
+          clickedCfiRef.current=range?.startContainer.nodeType===3?contents.cfiFromRange(range):undefined;
+        } catch { clickedCfiRef.current=undefined; }
+        if(!ttsSupported)return;
         const blocks =
           buildNarrationBlocks(document);
 
@@ -838,9 +849,12 @@ resizeObserver.observe(viewer);
           }
         });
 
-        const target = currentCfiRef.current ?? stored.currentCfi ?? (locationsReadyRef.current&&storedProgress>0 ? epubBook.locations.cfiFromPercentage(storedProgress) : undefined);
+        const bookmarkTarget=initialBookmarkRef.current?stored.bookmarkCfi:undefined;
+        initialBookmarkRef.current=false;
+        const target = bookmarkTarget ?? currentCfiRef.current ?? stored.currentCfi ?? (locationsReadyRef.current&&storedProgress>0 ? epubBook.locations.cfiFromPercentage(storedProgress) : undefined);
         setLoadingMessage('Renderitzant el contingut…');
         await rendition.display(target);
+        if(bookmarkTarget)centerBookmark(bookmarkTarget);
         if (cancelled) return;
         setLoadingMessage('');
 
@@ -970,7 +984,7 @@ resizeObserver.observe(viewer);
     setPanel((current) => (current === nextPanel ? null : nextPanel));
   };
 
-  const turnPage=(direction:'next'|'previous')=>{markNavigation();if(preferencesRef.current.flow==='paginated'){setPageTurn({id:++pageTurnId.current,direction});}void (direction==='next'?renditionRef.current?.next():renditionRef.current?.prev());};
+  const turnPage=(direction:'next'|'previous')=>{clickedCfiRef.current=undefined;markNavigation();if(preferencesRef.current.flow==='paginated'){setPageTurn({id:++pageTurnId.current,direction});}void (direction==='next'?renditionRef.current?.next():renditionRef.current?.prev());};
   const nextPage=()=>turnPage('next');
   const previousPage=()=>turnPage('previous');
 
@@ -1051,12 +1065,14 @@ const scrollVertically = (
   };
 
   const toggleBookmark = async (target?:string) => {
-    const cfi = target??currentCfiRef.current;
+    const cfi = target??clickedCfiRef.current??currentCfiRef.current;
     if (!cfi || !record) return;
     try {
-      const action = await toggleBookBookmark(bookId, cfi);
-      if(action!=='removed'){setPlacingRibbon(true);window.setTimeout(()=>setPlacingRibbon(false),550);}
-      addToast(action === 'removed' ? 'S’ha eliminat el punt de llibre.' : action === 'replaced' ? 'S’ha substituït el punt de llibre.' : 'S’ha afegit el punt de llibre.');
+      const action = record.bookmarkCfi ? 'replaced' : 'added';
+      await saveBookDetails(bookId,{bookmarkCfi:cfi});
+      clickedCfiRef.current=undefined;
+      setPlacingRibbon(true);window.setTimeout(()=>setPlacingRibbon(false),550);
+      addToast(action === 'replaced' ? 'S’ha substituït el punt de llibre.' : 'S’ha afegit el punt de llibre.');
     } catch { addToast('No s’ha pogut desar el punt de llibre.', 'error'); }
   };
 
@@ -1064,8 +1080,24 @@ const scrollVertically = (
 
   const placeSelectionBookmark=async()=>{const cfi=selectedCfiRef.current;if(!cfi)return;await toggleBookmark(cfi);selectedCfiRef.current=undefined;setSelectedText('');};
 
+  function centerBookmark(cfi:string){
+    if(preferencesRef.current.flow!=='scrolled')return;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const rendition=renditionRef.current;
+      const container=(rendition as any)?.manager?.container as HTMLElement|undefined;
+      if(!container||!rendition)return;
+      try{
+        const range=rendition.getRange(cfi);
+        const frame=range?.startContainer.ownerDocument?.defaultView?.frameElement;
+        if(!range||!frame)return;
+        const rect=range.getBoundingClientRect();
+        const viewport=container.getBoundingClientRect();
+        container.scrollTop+=frame.getBoundingClientRect().top+rect.top-viewport.top-viewport.height/2;
+      }catch{/* A missing chapter must not block reading. */}
+    }));
+  }
   const goToBookmark = async () => {
-    if (record?.bookmarkCfi) {markNavigation();await renditionRef.current?.display(record.bookmarkCfi);}
+    if (record?.bookmarkCfi) {navigationUntilRef.current=0;await renditionRef.current?.display(record.bookmarkCfi);centerBookmark(record.bookmarkCfi);}
   };
 
   const performSearch = async () => {
@@ -1800,8 +1832,8 @@ const stopNarration = () => {
         <nav className="reader-toolbar" aria-label="Controls del lector">
           <button className={`icon-button${panel === 'toc' ? ' is-active' : ''}`} type="button" onClick={() => togglePanel('toc')} aria-label="Índex" title="Índex (I)"><Icon name="toc"/></button>
           <button className={`icon-button${panel === 'search' ? ' is-active' : ''}`} type="button" onClick={() => togglePanel('search')} aria-label="Cerca" title="Cerca (F)"><Icon name="search"/></button>
-          <button className={`icon-button${bookmarkAtCurrentPosition ? ' is-active' : ''}`} type="button" onClick={() => void (bookmarkAtCurrentPosition?removeBookmark():toggleBookmark())} aria-label={bookmarkAtCurrentPosition ? 'Elimina el punt de llibre' : 'Marca aquesta posició'} title="Punt de llibre (B)"><Icon name={bookmarkAtCurrentPosition ? 'bookmark-filled' : 'bookmark'}/></button>
-          {record.bookmarkCfi && !bookmarkAtCurrentPosition ? <button className="text-control bookmark-jump" type="button" onClick={() => void goToBookmark()} title="Ves al punt de llibre" aria-label="Ves al punt de llibre"><Icon name="chevron-right" size={16}/><span>Punt</span></button> : null}
+          <button className={`icon-button${bookmarkAtCurrentPosition ? ' is-active' : ''}`} type="button" onClick={() => void toggleBookmark()} aria-label="Desa el punt de llibre" title="Punt de llibre (B)"><Icon name={bookmarkAtCurrentPosition ? 'bookmark-filled' : 'bookmark'}/></button>
+          {record.bookmarkCfi ? <button className="text-control bookmark-jump" type="button" onClick={() => void goToBookmark()} title="Ves al punt de llibre" aria-label="Ves al punt de llibre"><Icon name="chevron-right" size={16}/><span>Punt</span></button> : null}
           <span className="toolbar-separator"/>
           <AmbientButton/>
           <button className={`icon-button reader-aa${panel === 'appearance' ? ' is-active' : ''}`} type="button" onClick={() => togglePanel('appearance')} aria-label="Personalització" title="Personalització (M)">Aa</button>

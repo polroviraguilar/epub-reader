@@ -9,7 +9,7 @@ import {ProgressBar} from './ProgressBar';
 import {statusLabel} from '../utils/status';
 import {formatDate} from '../utils/time';
 
-type Props={book:BookRecord;collections:CollectionRecord[];downloading:boolean;onClose:()=>void;onRead:()=>void;onFavorite:()=>void;onDownload:()=>void;onEdit:()=>void;onDelete:()=>void};
+type Props={book:BookRecord;collections:CollectionRecord[];downloading:boolean;onClose:()=>void;onRead:()=>void;onBookmark?:()=>void;onFavorite:()=>void;onDownload:()=>void;onEdit:()=>void;onDelete:()=>void};
 
 /** A decorative hinged cover and separate paper leaves. Real controls are always
  * in the spread underneath; the animation is never involved in book state. */
@@ -21,7 +21,7 @@ export function OpeningLeaves({book}:{book:Pick<BookRecord,'coverBlob'|'title'|'
   </div>;
 }
 
-export function BookDetails({book,collections,downloading,onClose,onRead,onFavorite,onDownload,onEdit,onDelete}:Props){
+export function BookDetails({book,collections,downloading,onClose,onRead,onBookmark,onFavorite,onDownload,onEdit,onDelete}:Props){
   const shelves=collections.filter(c=>book.collectionIds.includes(c.id));
   const volume=useRef<HTMLDivElement>(null);
   const closeRef=useRef(onClose);
@@ -58,6 +58,7 @@ export function BookDetails({book,collections,downloading,onClose,onRead,onFavor
           <div className="volume-data-scroll">
             <div className="detail-reading"><div><strong>{statusLabel(book.status)}</strong><span>{Math.round(book.progress*100)}%</span></div><ProgressBar value={book.progress} label={''}/>{book.lastReadAt&&<small>Última lectura: {formatDate(book.lastReadAt)}</small>}</div>
             <button type="button" className="button button--primary detail-read" onClick={onRead}><Icon name="book" size={19}/>{book.status==='not-started'?'Comença a llegir':book.status==='finished'?'Obre el llibre':'Continua llegint'}<Icon name="chevron-right" size={17}/></button>
+            {book.bookmarkCfi&&onBookmark&&<button type="button" className="button button--ghost detail-bookmark" onClick={onBookmark}><Icon name="bookmark" size={18}/>Ves al punt de llibre</button>}
             <div className="detail-actions"><button type="button" className={`button button--secondary${book.favorite?' is-favorite':''}`} aria-pressed={book.favorite} onClick={onFavorite}><Icon name={book.favorite?'heart-filled':'heart'} size={18}/>{book.favorite?'Favorit':'Favorits'}</button>{!book.fileBlob.size?<button disabled={downloading} className="button button--secondary" type="button" onClick={onDownload}><Icon name="download" size={18}/>{downloading?'Descarregant…':'Offline'}</button>:<span className="detail-offline"><Icon name="check" size={16}/>Disponible offline</span>}<button type="button" className="button button--secondary" onClick={onEdit}><Icon name="edit" size={17}/>Edita</button></div>
             {book.description&&<section className="detail-description"><h3>Sobre el llibre</h3><p>{book.description}</p></section>}
             <dl className="detail-meta"><div><dt>Estanteries</dt><dd>{shelves.length?shelves.map(c=>c.name).join(' · '):'Cap estanteria personal'}</dd></div>{book.tags.length>0&&<div><dt>Etiquetes</dt><dd>{book.tags.join(' · ')}</dd></div>}<div><dt>Format</dt><dd>EPUB · {(book.fileSize/1024/1024).toFixed(2)} MB</dd></div>{book.bookmarkCfi&&<div><dt>Punt de llibre</dt><dd>Posició desada</dd></div>}</dl>

@@ -22,6 +22,7 @@ export default function App() {
   const initialRoute = routeFromHash();
   const [screen, setScreen] = useState<Screen>(initialRoute.screen);
   const [bookId, setBookId] = useState<string | undefined>(initialRoute.bookId);
+  const [resumeBookmark,setResumeBookmark]=useState(false);
   const journeyFocus=useRef<HTMLElement|null>(null);
   const [journey,setJourney] = useState<JourneyBook|null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -66,8 +67,9 @@ export default function App() {
     const previous=journeyFocus.current;journeyFocus.current=null;setJourney(null);
     if(previous?.isConnected)requestAnimationFrame(()=>previous.focus({preventScroll:true}));
   },[]);
-  const openBook = (id:string,book?:JourneyBook) => {
+  const openBook = (id:string,book?:JourneyBook,bookmark=false) => {
     if(journey)return;
+    setResumeBookmark(bookmark);
     if(book&&shouldAnimateJourney(true,window.matchMedia('(prefers-reduced-motion: reduce)').matches)){
       journeyFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
       setJourney({id,title:book.title,author:book.author,coverBlob:book.coverBlob});
@@ -86,7 +88,7 @@ export default function App() {
     <>
       <div className="archive-route" inert={!!journey}>
       {bookId ? (
-        <BookAccess key={bookId} bookId={bookId} onBack={backToLibrary} addToast={addToast} />
+        <BookAccess key={bookId} bookId={bookId} resumeBookmark={resumeBookmark} onBack={backToLibrary} addToast={addToast} />
       ) : screen === 'stats' ? (
         <StatsPage onBack={backToLibrary} onOpenBook={openBook} />
       ) : (

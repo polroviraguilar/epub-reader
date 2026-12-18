@@ -1,7 +1,7 @@
 {
   "name": "lector-epub-pwa",
   "private": true,
-  "version": "4.0.4",
+  "version": "4.0.5",
   "description": "Lector EPUB local, instal·lable i sense servidor, amb biblioteca, narració, estadístiques i còpies de seguretat.",
   "license": "MIT",
   "type": "module",

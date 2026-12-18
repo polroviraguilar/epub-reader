@@ -5,7 +5,7 @@ import { CLOUD_AUTH_EVENT, hasCloudSession } from '../cloud/auth';
 import { ensureLocalEpub } from '../cloud/library';
 import { ReaderPage } from './ReaderPage';
 import type { ToastMessage } from '../types';
-interface Props {bookId:string;onBack:()=>void;addToast:(text:string,kind?:ToastMessage['kind'])=>void}
+interface Props {bookId:string;resumeBookmark?:boolean;onBack:()=>void;addToast:(text:string,kind?:ToastMessage['kind'])=>void}
 export function BookAccess(props:Props) {
   const [state,setState]=useState<'loading'|'ready'|'error'>('loading');
   const [remoteAhead,setRemoteAhead]=useState(false);

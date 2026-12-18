@@ -8,6 +8,7 @@ import './archive.css';
 import './castle.css';
 import './immersion.css';
 import './detail-motion.css';
+import './mobile405.css';
 import {initAmbient} from './components/Firelight';
 import {initializeLibraryTheme} from './components/ArchiveBrand';
 document.title = 'The Archive';

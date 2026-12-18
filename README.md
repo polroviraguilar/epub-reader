@@ -24,7 +24,7 @@ An immersive personal digital library inspired by the timeless atmosphere of anc
 
 
 
-!\[Version](https://img.shields.io/badge/version-4.0.4-344b40)
+!\[Version](https://img.shields.io/badge/version-4.0.5-344b40)
 
 !\[PWA](https://img.shields.io/badge/PWA-installable-344b40)
 
