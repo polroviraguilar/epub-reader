@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>The Archive</title>
+  <defs>
+    <linearGradient id="stone" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#29382e"/><stop offset="1" stop-color="#121a16"/></linearGradient>
+    <linearGradient id="gold" x1="0" x2=".8" y1="0" y2="1"><stop stop-color="#f8dfa7"/><stop offset=".5" stop-color="#dabb79"/><stop offset="1" stop-color="#ad8048"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="0" fill="#121a16"/>
+  <rect x="17" y="17" width="478" height="478" rx="105" fill="url(#stone)" stroke="#ae8952" stroke-width="4"/>
+  <path d="M119 388V239Q119 143 256 77Q393 143 393 239V388Z" fill="#111a16" stroke="url(#gold)" stroke-width="15" stroke-linejoin="round"/>
+  <path d="M144 241Q144 165 256 106Q368 165 368 241" fill="none" stroke="#ad8955" stroke-width="4"/>
+  <path d="M256 143L269 177L303 190L269 203L256 237L243 203L209 190L243 177Z" fill="url(#gold)"/>
+  <path d="M165 246Q215 236 256 273Q298 236 347 246V342Q298 334 256 371Q213 334 165 342Z" fill="url(#gold)" stroke="#f4d99e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M256 273V371M179 270Q218 265 241 289M179 298Q218 293 241 317M333 270Q294 265 271 289M333 298Q294 293 271 317" fill="none" stroke="#4d543e" stroke-width="7" stroke-linecap="round"/>
+  <path d="M151 354Q211 347 256 387Q301 347 361 354" fill="none" stroke="url(#gold)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M137 405H375" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+</svg>

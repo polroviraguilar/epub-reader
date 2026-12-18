@@ -1,4 +1,4 @@
-name: Publish EPUB Reader
+name: Publish The Archive
 on:
   push:
     branches: [main]
@@ -22,6 +22,7 @@ jobs:
       - uses: actions/configure-pages@v5
         id: pages
       - run: npm ci
+      - run: npm test
       - run: |
           npm run typecheck
           npx vite build --base "${PAGES_BASE%/}/"

@@ -1,5 +1,5 @@
 // Phase 04. Google tokens never enter the browser. The browser only holds an
-// opaque, revocable Folio session. No cookies are required across origins.
+// opaque, revocable archive session. No cookies are required across origins.
 const API = 'https://epub-reader-api.proviraguilar.workers.dev';
 const SESSION_KEY = 'folio.auth.v1.session';
 const VERIFIER_KEY = 'folio.auth.v1.verifier';
@@ -16,8 +16,8 @@ class AuthError extends Error {
 }
 const MESSAGES: Record<string, string> = {
   google_cancelled: 'Has cancel·lat l’inici de sessió amb Google.',
-  account_not_allowed: 'Aquest compte no està autoritzat a accedir al núvol de Folio.',
-  drive_permission: 'Cal autoritzar l’accés als fitxers gestionats per Folio a Google Drive.',
+  account_not_allowed: 'Aquest compte no està autoritzat a accedir al núvol de The Archive.',
+  drive_permission: 'Cal autoritzar l’accés als fitxers gestionats per The Archive a Google Drive.',
   google_token: 'Google no ha pogut completar l’autorització. Torna-ho a provar.',
   google_identity: 'No s’ha pogut verificar la teva identitat amb Google.',
   invalid_callback: 'La resposta de Google no és vàlida. Torna a iniciar sessió.',
@@ -106,7 +106,7 @@ async function initializeImpl(): Promise<CloudState> {
       cleanCallback();
       const verifier = sessionStorage.getItem(VERIFIER_KEY);
       sessionStorage.removeItem(VERIFIER_KEY);
-      if (!verifier || !TOKEN_RE.test(verifier) || !TOKEN_RE.test(code)) return { kind: 'signed-out', message: 'No s’ha pogut recuperar la sessió d’inici de sessió. Obre Folio al navegador i torna a iniciar sessió a la mateixa pestanya.' };
+      if (!verifier || !TOKEN_RE.test(verifier) || !TOKEN_RE.test(code)) return { kind: 'signed-out', message: 'No s’ha pogut recuperar la sessió d’inici de sessió. Obre The Archive al navegador i torna a iniciar sessió a la mateixa pestanya.' };
       try {
         const s = await request<CloudSession>('/auth/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, verifier }) });
         if (!validSession(s)) throw new Error('Bad session');

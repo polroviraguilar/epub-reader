@@ -1,13 +1,18 @@
+import {AmbientButton,Firelight} from './Firelight';
+import {ArchiveMark} from './ArchiveBrand';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import ePub from 'epubjs';
+import ePub, {EpubCFI} from 'epubjs';
+import paperTexture from '../assets/paper-grain.png';
+import ribbonImage from '../assets/bookmark-ribbon.png';
+import {bookmarkTop} from '../utils/bookmarkGeometry';
 import { db, ensureAppSettings } from '../db';
 import { DEFAULT_SHORTCUTS } from '../defaultSettings';
 import { mergeReaderPreferences } from '../utils/preferences';
 import { createId } from '../utils/id';
 import { amendReadingPosition, newProgressStamp, observeProgressStamps, saveNarrationPosition, saveReadingPosition } from '../cloud/progress';
 import { STATS_CHANGED_EVENT, useLibrarySync } from '../cloud/useLibrarySync';
-import { toggleBookBookmark } from '../cloud/organizationLocal';
+import { toggleBookBookmark, saveBookDetails } from '../cloud/organizationLocal';
 import { shouldPersistRelocation } from '../cloud/progressModel';
 import {
   buildNarrationBlocks,
@@ -91,18 +96,19 @@ function findChapterLabel(items: TocItem[], href?: string): string | undefined {
 
 function applyReaderPreferences(rendition: EpubRendition, preferences: ReaderPreferences): void {
   const themes = rendition.themes;
+  const grain='url('+new URL(paperTexture,window.location.href).href+')';
   themes.register('pra-light', {
-    body: { color: '#282723', background: '#fdfbf6' },
+    body: { color: '#282723', background: '#fcfaf5', 'background-image':grain },
     a: { color: '#77613d' },
     '::selection': { background: '#e5d7af' }
   });
   themes.register('pra-sepia', {
-    body: { color: '#373029', background: '#f4ead7' },
+    body: { color: '#373029', background: '#f5ebd8', 'background-image':grain },
     a: { color: '#86673f' },
     '::selection': { background: '#dfc99e' }
   });
   themes.register('pra-dark', {
-    body: { color: '#e1ded7', background: '#1b1b1d' },
+    body: { color: '#e1ded7', background: '#252522', 'background-image':grain },
     a: { color: '#e1c68e' },
     img: { opacity: '0.92' },
     '::selection': { background: '#62513b' }
@@ -154,6 +160,8 @@ export function ReaderPage({ bookId, onBack, addToast, remoteAhead }: ReaderPage
   const appSettings = useLiveQuery(async () => (await db.settings.get('global')) ?? ensureAppSettings(), []);
   const bookSettings = useLiveQuery(() => db.bookSettings.get(bookId), [bookId]);
   const viewerRef = useRef<HTMLDivElement>(null);
+  const paperRef=useRef<HTMLDivElement>(null);
+  const selectedCfiRef=useRef<string|undefined>(undefined);
   const readerRootRef = useRef<HTMLDivElement>(null);
   const epubBookRef = useRef<EpubBook | undefined>(undefined);
   const renditionRef = useRef<EpubRendition | undefined>(undefined);
@@ -207,6 +215,10 @@ const narrationScrollSequenceRef =
   const [searchBusy, setSearchBusy] = useState(false);
   const [activeSearchIndex, setActiveSearchIndex] = useState(-1);
   const [selectedText, setSelectedText] = useState('');
+  const [ribbonTop,setRibbonTop]=useState<number>();
+  const [placingRibbon,setPlacingRibbon]=useState(false);
+  const [pageTurn,setPageTurn]=useState<{id:number;direction:'next'|'previous'}>();
+  const pageTurnId=useRef(0);
   const [ttsState, setTtsState] = useState<TtsState>('idle');
   const [ttsProgress, setTtsProgress] = useState(0);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
@@ -665,9 +677,12 @@ resizeObserver.observe(viewer);
         };
 
         rendition.on('relocated', relocatedHandler);
-        rendition.on('selected', (_cfiRange: string, contents: any) => {
+        rendition.on('selected', (cfiRange: string, contents: any) => {
           const text = contents?.window?.getSelection?.()?.toString?.().trim?.() ?? '';
-          if (text) setSelectedText(text);
+          if (text) {
+            try{const cfi=new EpubCFI(cfiRange);cfi.collapse(true);selectedCfiRef.current=cfi.toString();}catch{selectedCfiRef.current=undefined;}
+            setSelectedText(text);
+          }
         });
         rendition.on('click', (event: MouseEvent, contents: any) => {
         if ((event.target as Element | null)?.closest?.('a[href]')) markNavigation();
@@ -908,6 +923,27 @@ resizeObserver.observe(viewer);
     };
   }, [bookId, record?.id, preferences.flow, readerGeneration, ttsSupported]);
 
+  useEffect(()=>{
+    const cfi=record?.bookmarkCfi,viewer=viewerRef.current,paper=paperRef.current,rendition=renditionRef.current;
+    setRibbonTop(undefined);
+    if(!cfi||!viewer||!paper||!rendition||loadingMessage)return;
+    let frame=0,disposed=false;
+    const update=()=>{
+      if(frame)cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        if(disposed)return;
+        try{setRibbonTop(bookmarkTop(rendition.getRange(cfi),viewer,paper));}
+        catch{setRibbonTop(undefined);}
+      });
+    };
+    const observer=new ResizeObserver(update);observer.observe(viewer);
+    viewer.addEventListener('scroll',update,true);
+    window.addEventListener('resize',update);
+    rendition.on('relocated',update);rendition.on('rendered',update);rendition.on('resized',update);
+    update();
+    return()=>{disposed=true;if(frame)cancelAnimationFrame(frame);observer.disconnect();viewer.removeEventListener('scroll',update,true);window.removeEventListener('resize',update);rendition.off('relocated',update);rendition.off('rendered',update);rendition.off('resized',update);};
+  },[record?.bookmarkCfi,loadingMessage,readerGeneration,preferences.flow,preferences.fontSize,preferences.fontFamily,preferences.margin,preferences.lineHeight,preferences.textAlign,focusMode]);
+
   const updatePreference = <K extends keyof ReaderPreferences>(key: K, value: ReaderPreferences[K]) => {
     setPreferences((current) => ({ ...current, [key]: value }));
     void (async () => {
@@ -934,8 +970,9 @@ resizeObserver.observe(viewer);
     setPanel((current) => (current === nextPanel ? null : nextPanel));
   };
 
-  const nextPage = () => {markNavigation();void renditionRef.current?.next();};
-  const previousPage = () => {markNavigation();void renditionRef.current?.prev();};
+  const turnPage=(direction:'next'|'previous')=>{markNavigation();if(preferencesRef.current.flow==='paginated'){setPageTurn({id:++pageTurnId.current,direction});}void (direction==='next'?renditionRef.current?.next():renditionRef.current?.prev());};
+  const nextPage=()=>turnPage('next');
+  const previousPage=()=>turnPage('previous');
 
 const scrollVertically = (
   direction: -1 | 1
@@ -1013,14 +1050,19 @@ const scrollVertically = (
     if (cfi) {markNavigation();await rendition.display(cfi);}
   };
 
-  const toggleBookmark = async () => {
-    const cfi = currentCfiRef.current;
+  const toggleBookmark = async (target?:string) => {
+    const cfi = target??currentCfiRef.current;
     if (!cfi || !record) return;
     try {
       const action = await toggleBookBookmark(bookId, cfi);
+      if(action!=='removed'){setPlacingRibbon(true);window.setTimeout(()=>setPlacingRibbon(false),550);}
       addToast(action === 'removed' ? 'S’ha eliminat el punt de llibre.' : action === 'replaced' ? 'S’ha substituït el punt de llibre.' : 'S’ha afegit el punt de llibre.');
     } catch { addToast('No s’ha pogut desar el punt de llibre.', 'error'); }
   };
+
+  const removeBookmark=async()=>{try{await saveBookDetails(bookId,{bookmarkCfi:undefined});addToast('S’ha retirat el punt de llibre.');}catch{addToast('No s’ha pogut retirar el punt de llibre.','error');}};
+
+  const placeSelectionBookmark=async()=>{const cfi=selectedCfiRef.current;if(!cfi)return;await toggleBookmark(cfi);selectedCfiRef.current=undefined;setSelectedText('');};
 
   const goToBookmark = async () => {
     if (record?.bookmarkCfi) {markNavigation();await renditionRef.current?.display(record.bookmarkCfi);}
@@ -1735,7 +1777,7 @@ const stopNarration = () => {
   };
 
   const panelTitle = panel === 'toc' ? 'Índex' : panel === 'search' ? 'Cerca' : panel === 'appearance' ? 'Personalització' : panel === 'voice' ? 'Lectura en veu alta' : '';
-  const bookmarkAtCurrentPosition = Boolean(record?.bookmarkCfi && currentCfi && record.bookmarkCfi === currentCfi);
+  const bookmarkAtCurrentPosition = Boolean(record?.bookmarkCfi&&(ribbonTop!==undefined||(currentCfi&&record.bookmarkCfi===currentCfi)));
   const percentage = Math.round(progress * 100);
   const chapterRemainingLabel = formatRemainingReadingTime(chapterRemainingMinutes);
   const chapterRemainingTitle = readingSpeedWpm
@@ -1753,14 +1795,15 @@ const stopNarration = () => {
   return (
     <div ref={readerRootRef} className={`reader-shell ${shellThemeClass}${focusMode ? ' is-focus-mode' : ''}`}>
       <header className="reader-header">
-        <button className="reader-back" type="button" onClick={onBack} aria-label="Torna a la biblioteca" title="Torna a la biblioteca"><Icon name="chevron-left" size={20}/><span>Biblioteca</span></button>
+        <button className="reader-back" type="button" onClick={onBack} aria-label="Torna a la biblioteca" title="Torna a la biblioteca"><ArchiveMark/><span>Biblioteca</span></button>
         <div className="reader-title"><BookCover blob={record.coverBlob} title={record.title}/><div><strong>{record.title}</strong><span>{chapterLabel || record.author}</span></div></div>
         <nav className="reader-toolbar" aria-label="Controls del lector">
           <button className={`icon-button${panel === 'toc' ? ' is-active' : ''}`} type="button" onClick={() => togglePanel('toc')} aria-label="Índex" title="Índex (I)"><Icon name="toc"/></button>
           <button className={`icon-button${panel === 'search' ? ' is-active' : ''}`} type="button" onClick={() => togglePanel('search')} aria-label="Cerca" title="Cerca (F)"><Icon name="search"/></button>
-          <button className={`icon-button${bookmarkAtCurrentPosition ? ' is-active' : ''}`} type="button" onClick={() => void toggleBookmark()} aria-label={bookmarkAtCurrentPosition ? 'Elimina el punt de llibre' : 'Marca aquesta posició'} title="Punt de llibre (B)"><Icon name={bookmarkAtCurrentPosition ? 'bookmark-filled' : 'bookmark'}/></button>
+          <button className={`icon-button${bookmarkAtCurrentPosition ? ' is-active' : ''}`} type="button" onClick={() => void (bookmarkAtCurrentPosition?removeBookmark():toggleBookmark())} aria-label={bookmarkAtCurrentPosition ? 'Elimina el punt de llibre' : 'Marca aquesta posició'} title="Punt de llibre (B)"><Icon name={bookmarkAtCurrentPosition ? 'bookmark-filled' : 'bookmark'}/></button>
           {record.bookmarkCfi && !bookmarkAtCurrentPosition ? <button className="text-control bookmark-jump" type="button" onClick={() => void goToBookmark()} title="Ves al punt de llibre" aria-label="Ves al punt de llibre"><Icon name="chevron-right" size={16}/><span>Punt</span></button> : null}
           <span className="toolbar-separator"/>
+          <AmbientButton/>
           <button className={`icon-button reader-aa${panel === 'appearance' ? ' is-active' : ''}`} type="button" onClick={() => togglePanel('appearance')} aria-label="Personalització" title="Personalització (M)">Aa</button>
           <button className={`icon-button${focusMode ? ' is-active' : ''}`} type="button" onClick={() => setFocusMode(current => !current)} aria-label="Mode de concentració" title="Mode de concentració"><Icon name="focus"/></button>
           <button className={`icon-button reader-fullscreen${isFullscreen ? ' is-active' : ''}`} type="button" onClick={() => void toggleFullscreen()} aria-label="Pantalla completa" title="Pantalla completa"><Icon name="fullscreen"/></button>
@@ -1818,14 +1861,22 @@ const stopNarration = () => {
       ) : null}
 
       <main className={`reader-stage${panel ? ' has-panel' : ''}${preferences.flow === 'scrolled' ? ' is-scrolled' : ''}`}>
+        <Firelight reader/>
         {preferences.flow === 'paginated' ? (
           <>
             <button className="page-arrow page-arrow--previous" type="button" onClick={previousPage} aria-label="Pàgina anterior"><Icon name="chevron-left" size={30} /></button>
             <button className="page-arrow page-arrow--next" type="button" onClick={nextPage} aria-label="Pàgina següent"><Icon name="chevron-right" size={30} /></button>
           </>
         ) : null}
-        {remoteAhead && !focusMode && <div className="folio-reading-conflict" role="status"><Icon name="warning" size={18}/><span>Un altre dispositiu té un punt més recent. Reobre el llibre per reprendre’l, o continua llegint aquí.</span><button type="button" onClick={onBack}>Biblioteca</button></div>}
-        <div className="reader-paper"><div ref={viewerRef} className="epub-viewer"/></div>
+        {remoteAhead && !focusMode && <div className="archive-reading-conflict" role="status"><Icon name="warning" size={18}/><span>Un altre dispositiu té un punt més recent. Reobre el llibre per reprendre’l, o continua llegint aquí.</span><button type="button" onClick={onBack}>Biblioteca</button></div>}
+        <div ref={paperRef} className="reader-paper">
+          <span className="reader-fire-edge" aria-hidden="true"/>
+          <div className="reader-paper-header"><span>{record.title}</span><span>{chapterLabel||record.author}</span></div>
+          <div ref={viewerRef} className="epub-viewer"/>
+          {pageTurn&&preferences.flow==='paginated'&&<span key={pageTurn.id} className={`page-turn-light page-turn--${pageTurn.direction}`} aria-hidden="true"/>}
+          <div className="reader-paper-footer"><span>{preferences.flow==='scrolled'?'Lectura contínua':'Lectura paginada'}</span><span>{percentage}%</span></div>
+          {ribbonTop!==undefined&&record.bookmarkCfi&&<button key={record.bookmarkCfi} className={`physical-bookmark${placingRibbon?' is-placing':''}${(paperRef.current?.clientHeight??0)-ribbonTop<90?' is-upward':''}`} style={{top:ribbonTop}} onClick={()=>void removeBookmark()} aria-label="Retira el punt de llibre" title="Retira el punt de llibre"><img src={ribbonImage} alt="Punt de llibre de roba granat"/></button>}
+        </div>
         {loadingMessage ? <div className="reader-loading-overlay"><div className="spinner" /><p>{loadingMessage}</p></div> : null}
         {readerError ? (
           <div className="reader-error"><Icon name="warning" size={36} /><h2>No s’ha pogut obrir el llibre</h2><p>{readerError}</p><button className="button button--primary" type="button" onClick={() => setReaderGeneration((value) => value + 1)}>Torna-ho a provar</button></div>
@@ -1879,6 +1930,7 @@ const stopNarration = () => {
       {selectedText ? (
         <div className="selection-toolbar">
           <span title={selectedText}>{selectedText.length > 70 ? `${selectedText.slice(0, 70)}…` : selectedText}</span>
+          {selectedCfiRef.current&&<button type="button" onClick={()=>void placeSelectionBookmark()}><Icon name="bookmark" size={17}/>Marca aquí</button>}
           <button type="button" onClick={() => void copySelection()}><Icon name="copy" size={17} /> Copia</button>
           <button type="button" onClick={openDictionary}><Icon name="dictionary" size={17} /> Diccionari</button>
           <button type="button" onClick={openTranslation}><Icon name="translate" size={17} /> Tradueix</button>

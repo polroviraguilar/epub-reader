@@ -42,7 +42,10 @@ export type IconName =
   | 'speaker'
   | 'clock'
   | 'calendar'
-  | 'install';
+  | 'install'
+  | 'sun'
+  | 'moon'
+  | 'flame';
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -60,6 +63,9 @@ export function Icon({ name, size = 20, ...props }: IconProps) {
 
   const content = (() => {
     switch (name) {
+      case 'flame': return <path d="M12 22c-4.1 0-7-2.8-7-6.7 0-3.5 2.2-5.7 4.1-7.6.1 2.4 1.1 3.4 2.1 3.7C14 8.6 14.2 5.3 13 2c4.8 3.7 6 8.5 6 13.3 0 3.9-2.9 6.7-7 6.7Zm.2 0c-1.6-1.3-2.6-2.5-2.6-4.3 0-1.7 1-3.1 2.6-4.2 1.6 1.1 2.6 2.5 2.6 4.2 0 1.8-1 3-2.6 4.3Z"/>;
+      case 'sun': return <><circle cx={12} cy={12} r={4}/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5m0-14.2-1.5 1.5M6.4 17.6l-1.5 1.5"/></>;
+      case 'moon': return <path d="M20.9 13.4A9 9 0 0 1 10.6 3.1a9 9 0 1 0 10.3 10.3Z"/>;
       case 'book':
       case 'library':
         return <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></>;

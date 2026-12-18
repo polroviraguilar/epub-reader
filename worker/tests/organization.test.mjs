@@ -26,7 +26,7 @@ function fixture(){
   const insert=sqlite.prepare('INSERT INTO library_books(sub,hash,drive_id,file_name,file_size,title,author,imported_at,ready) VALUES (?,?,?,?,?,?,?,?,?)');
   insert.run('u',hash,'a','book.epub',100,'Book','Writer',now,1);insert.run('u',reserved,'b','reserved.epub',100,'Reserved','Writer',now,0);insert.run('other',otherHash,'c','other.epub',100,'Other','Writer',now,1);
   const env={DB,FRONTEND_URLS:origin+'/epub-reader/',GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test',GOOGLE_REDIRECT_URI:api+'/auth/google/callback',ALLOWED_EMAIL:email,TOKEN_ENCRYPTION_KEY:randomBytes(32).toString('base64url')};
-  const call=(events,{token=first,from=origin,after='',raw=false}={})=>worker.fetch(new Request(api+'/library/organization'+(after?'?after='+encodeURIComponent(after):''),{method:events===undefined?'GET':'POST',headers:{Origin:from,...(token?{Authorization:'Bearer '+token}:{}),...(events!==undefined?{'Content-Type':'application/json'}:{})},body:events===undefined?undefined:JSON.stringify(raw?events:{events})}),env);
+  const call=(events,{token=first,from=origin,after='',raw=false,schema=1}={})=>worker.fetch(new Request(api+'/library/organization?schema='+schema+(after?'&after='+encodeURIComponent(after):''),{method:events===undefined?'GET':'POST',headers:{Origin:from,...(token?{Authorization:'Bearer '+token}:{}),...(events!==undefined?{'Content-Type':'application/json'}:{})},body:events===undefined?undefined:JSON.stringify(raw?events:{events})}),env);
   return {first,second,other,call,sqlite,close:()=>sqlite.close()};
 }
 async function expect(p,status=200){const r=await p;assert.equal(r.status,status,await r.clone().text());return r.json();}
@@ -86,5 +86,22 @@ test('phase 08 organization: deterministic ties, idempotency, and pagination',as
   assert.equal(page2.next,null);
   assert.equal(new Set([...page1.events,...page2.events].map(e=>e.key)).size,35);
   await expect(f.call(undefined,{after:'invalid'}),400);
+ }finally{f.close();}
+});
+test('V4 genres have their own stream; V3 readers never see an unsupported event',async()=>{
+ const f=fixture();try{
+  const genre=event(bookKey('genre'),'Fantasia');
+  await expect(f.call([genre]),400);
+  await expect(f.call([genre],{schema:2,token:f.other}),404);
+  await expect(f.call([genre,fav,collection],{schema:2}));
+  const modern=await expect(f.call(undefined,{schema:2}));
+  assert.equal(modern.schema,2);assert.equal(modern.events.length,3);
+  assert.deepEqual(modern.events.find(e=>e.key===genre.key),genre);
+  const legacy=await expect(f.call());assert.equal(legacy.schema,undefined);assert.equal(legacy.events.length,2);assert(!legacy.events.some(e=>e.key===genre.key));
+  const clear=event(genre.key,null,now+100,'event-b');
+  await expect(f.call([clear],{schema:2,token:f.second}));
+  assert.deepEqual((await expect(f.call([genre],{schema:2}))).events,[clear]);
+  assert.equal((await expect(f.call(undefined,{schema:2}))).events.find(e=>e.key===genre.key).value,null);
+  for(const value of [false,['Fantasia'],'','  ','x'.repeat(121),'Fantasia\n'])await expect(f.call([{...genre,value}],{schema:2}),400);
  }finally{f.close();}
 });

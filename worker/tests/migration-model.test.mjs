@@ -31,3 +31,11 @@ test('session fingerprints and checkpoint ordering protect duplicate statistics'
  assert.equal(newerLocalSession(s,{...s,endedAt:undefined}),true);
  assert.equal(newerLocalSession({...s,durationMs:60001},s),true);
 });
+test('V4 backup includes primary genre and stamped organization, while V3 manifests remain importable',()=>{
+ const event={key:`b:${hash}:genre`,id:'event-v4',at:now,value:'Fantasia'};
+ const modern=parseBackupManifest({...manifest,books:[{...book,genre:'Fantasia'}],organization:[event]});
+ assert.equal(modern.books[0].genre,'Fantasia');
+ assert.deepEqual(modern.organization,[event]);
+ assert.equal(parseBackupManifest(manifest).books[0].genre,undefined);
+ assert.throws(()=>parseBackupManifest({...manifest,books:[{...book,genre:'x'.repeat(121)}]}));
+});

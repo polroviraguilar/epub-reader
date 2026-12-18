@@ -21,10 +21,10 @@ export function CollectionManagerModal({ open, collections, onClose, onMessage }
     if (!cleanName) return;
     try {
       const result = await addOrganizationCollection(cleanName);
-      if (result.existing) { onMessage('Ja existeix una col·lecció amb aquest nom.'); return; }
+      if (result.existing) { onMessage('Ja existeix una estanteria amb aquest nom.'); return; }
       setName('');
-      onMessage('S’ha creat la col·lecció.');
-    } catch (e) { onMessage(e instanceof Error ? e.message : 'No s’ha pogut crear la col·lecció.'); }
+      onMessage('S’ha creat la estanteria.');
+    } catch (e) { onMessage(e instanceof Error ? e.message : 'No s’ha pogut crear la estanteria.'); }
   };
 
   const renameCollection = async (id: string) => {
@@ -33,25 +33,25 @@ export function CollectionManagerModal({ open, collections, onClose, onMessage }
     try {
       await renameOrganizationCollection(id, cleanName);
       setEditingId(undefined);
-      onMessage('S’ha reanomenat la col·lecció.');
-    } catch (e) { onMessage(e instanceof Error ? e.message : 'No s’ha pogut reanomenar la col·lecció.'); }
+      onMessage('S’ha reanomenat la estanteria.');
+    } catch (e) { onMessage(e instanceof Error ? e.message : 'No s’ha pogut reanomenar la estanteria.'); }
   };
 
   const removeCollection = async (id: string) => {
     try {
       await deleteOrganizationCollection(id);
-      onMessage('S’ha eliminat la col·lecció; els llibres es conserven.');
-    } catch (e) { onMessage(e instanceof Error ? e.message : 'No s’ha pogut eliminar la col·lecció.'); }
+      onMessage('S’ha eliminat la estanteria; els llibres es conserven.');
+    } catch (e) { onMessage(e instanceof Error ? e.message : 'No s’ha pogut eliminar la estanteria.'); }
   };
 
   return (
-    <Modal open={open} title="Col·leccions" onClose={onClose}>
+    <Modal open={open} title="Estanteries personals" onClose={onClose}>
       <div className="inline-form">
         <input
           value={name}
           maxLength={150}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Nom de la col·lecció"
+          placeholder="Nom de l’estanteria"
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault();
@@ -67,7 +67,7 @@ export function CollectionManagerModal({ open, collections, onClose, onMessage }
         {collections.length === 0 ? (
           <div className="empty-compact">
             <Icon name="folder" size={28} />
-            <p>Encara no has creat cap col·lecció.</p>
+            <p>Encara no has creat cap estanteria.</p>
           </div>
         ) : null}
         {collections.map((collection) => (

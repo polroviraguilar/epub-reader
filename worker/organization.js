@@ -1,6 +1,6 @@
 // Phase 08: strict, independent organization events, never reader settings.
 const ID=/^[A-Za-z0-9_-]{1,100}$/;
-const KEY=/^(c:[A-Za-z0-9_-]{1,100}|b:[a-f0-9]{64}:(favorite|tags|membership|bookmark))$/;
+const KEY=/^(c:[A-Za-z0-9_-]{1,100}|b:[a-f0-9]{64}:(favorite|tags|membership|bookmark|genre))$/;
 const MAX_BODY=1024*1024;
 const PAGE=30, BATCH=20;
 const time=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
@@ -13,6 +13,7 @@ export function validOrganizationEvent(e,now=Date.now()){
   const v=e.value;
   if(e.key.startsWith('c:'))return v===null||(exact(v,['name','createdAt'])&&text(v.name,150)&&v.name.trim()===v.name&&v.name.length>0&&time(v.createdAt,max));
   switch(e.key.split(':')[2]){
+    case 'genre':return v===null||text(v,120)&&v.trim()===v&&v.length>0;
     case 'favorite':return typeof v==='boolean';
     case 'tags':return uniqueList(v,64,s=>text(s,128)&&s.trim()===s&&s.length>0);
     case 'membership':return uniqueList(v,128,s=>text(s,100)&&ID.test(s));
@@ -36,16 +37,18 @@ const select='SELECT o.record_key,o.payload FROM library_organization o';
 export async function organizationRoute(request,env,url,origin,current,json){
   if(!current)return json({error:'unauthorized'},401,origin);
   const sub=current.user.id;
+  const v4=url.searchParams.get('schema')==='2';
   try{
     if(request.method==='GET'){
       const after=url.searchParams.get('after');
       if(after!==null&&(!text(after,110)||!KEY.test(after)))return json({error:'invalid_organization'},400,origin);
-      const {results}=await env.DB.prepare(`${select} WHERE o.sub=? AND o.record_key>? AND ${visible} ORDER BY o.record_key LIMIT ?`).bind(sub,after??'',PAGE+1).all();
+      const {results}=await env.DB.prepare(`${select} WHERE o.sub=? AND o.record_key>? AND ${visible} ${v4?'':"AND o.record_key NOT LIKE 'b:%:genre'"} ORDER BY o.record_key LIMIT ?`).bind(sub,after??'',PAGE+1).all();
       const page=results.slice(0,PAGE);
-      return json({events:page.map(e=>JSON.parse(e.payload)),next:results.length>PAGE?page[page.length-1].record_key:null},200,origin);
+      return json({events:page.map(e=>JSON.parse(e.payload)),next:results.length>PAGE?page[page.length-1].record_key:null,...(v4?{schema:2}:{})},200,origin);
     }
     if(request.method!=='POST')return json({error:'not_found'},404,origin);
     let events;try{events=await read(request);}catch{return json({error:'invalid_organization'},400,origin);}
+    if(!v4&&events.some(e=>e.key.endsWith(':genre')))return json({error:'invalid_organization'},400,origin);
     const hashes=new Set(events.filter(e=>e.key.startsWith('b:')).map(e=>e.key.split(':')[1]));
     for(const hash of hashes){
       const book=await env.DB.prepare('SELECT hash FROM library_books WHERE sub=? AND hash=? AND ready=1').bind(sub,hash).first();

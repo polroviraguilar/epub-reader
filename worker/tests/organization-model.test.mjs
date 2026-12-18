@@ -36,3 +36,11 @@ test('organization model: exact schema and deterministic event ordering',()=>{
   assert(!validOrganizationEvent({...a,ttsRate:2}));assert(!validOrganizationEvent({...a,value:['x','x']}));
   assert(!validOrganizationEvent(e(bookKey(hash,'bookmark'),'not-cfi')));
 });
+test('V4 genre changes do not replace tags, membership, reading position or bookmark',()=>{
+ const local={...book,genre:'Fantasia',collectionIds:['cosmere'],tags:['èpica'],bookmarkCfi:'epubcfi(/6/2!/4)'};
+ const genre=e(bookKey(hash,'genre'),'Ciència-ficció',100);
+ assert.deepEqual(organizationPatch(local,map(genre)),{genre:'Ciència-ficció'});
+ assert.deepEqual(organizationPatch(local,map({...genre,value:null})),{genre:undefined});
+ assert.equal(legacyBookEvents(local).find(x=>x.key===genre.key).value,'Fantasia');
+ assert(validOrganizationEvent(genre));assert(!validOrganizationEvent({...genre,value:'  '}));assert(!validOrganizationEvent({...genre,value:['Fantasia']}));
+});

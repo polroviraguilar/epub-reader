@@ -4,18 +4,24 @@ import type { BookRecord, CollectionRecord } from '../types';
 import { BookCover } from './BookCover';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import {extractEpubMetadata} from '../utils/epub';
 
 interface BookEditorModalProps {
   book?: BookRecord;
   collections: CollectionRecord[];
   open: boolean;
   onClose: () => void;
+  genres?: string[];
   onSaved: (message: string) => void;
 }
 
-export function BookEditorModal({ book, collections, open, onClose, onSaved }: BookEditorModalProps) {
+export function BookEditorModal({ book, collections, open, onClose, onSaved, genres = [] }: BookEditorModalProps) {
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
+  const [subjects,setSubjects]=useState<string[]>([]);
+  const [description,setDescription]=useState<string>();
+  const [metadataBusy,setMetadataBusy]=useState(false);
+  const [genre,setGenre] = useState('');
   const [tags, setTags] = useState('');
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
   const [coverBlob, setCoverBlob] = useState<Blob>();
@@ -27,6 +33,7 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
     if (!book) return;
     setTitle(book.title);
     setAuthor(book.author);
+    setGenre(book.genre??'');setSubjects(book.subjects??[]);setDescription(book.description);
     setTags(book.tags.join(', '));
     setCollectionIds(book.collectionIds);
     setCoverBlob(book.coverBlob);
@@ -53,6 +60,8 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
     } catch (e) { setError(e instanceof Error ? e.message : 'No s’ha pogut crear la col·lecció.'); }
   };
 
+  const readSubjects=async()=>{if(!book.fileBlob.size||metadataBusy)return;setMetadataBusy(true);setError('');try{const metadata=await extractEpubMetadata(await book.fileBlob.arrayBuffer(),book.title);setSubjects(metadata.subjects??[]);setDescription(metadata.description);if(!metadata.subjects?.length)setError('Aquest EPUB no conté temes suggerits. Pots escriure el gènere manualment.');}catch{setError('No s’han pogut llegir les metadades de l’EPUB.');}finally{setMetadataBusy(false);}};
+
   const save = async () => {
     const cleanTitle = title.trim();
     const cleanAuthor = author.trim();
@@ -62,7 +71,11 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
       setError('');
       const nextTags = Array.from(new Set(tags.split(',').map(tag => tag.trim()).filter(Boolean)));
       // An untouched field in an open editor must not overwrite remote changes.
+      const cleanGenre=genres.find(g=>g.toLocaleLowerCase('ca')===genre.trim().toLocaleLowerCase('ca'))??genre.trim();
       await saveBookDetails(book.id, {
+        ...(cleanGenre!==(book.genre??'')?{genre:cleanGenre||undefined}:{}),
+        ...(description!==book.description?{description}:{}),
+        ...(JSON.stringify(subjects)!==JSON.stringify(book.subjects??[])?{subjects}:{}),
         ...(cleanTitle !== book.title ? {title: cleanTitle} : {}),
         ...(cleanAuthor !== book.author ? {author: cleanAuthor} : {}),
         ...(coverBlob !== book.coverBlob ? {coverBlob} : {}),
@@ -124,13 +137,19 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
             <input value={author} onChange={(event) => setAuthor(event.target.value)} />
           </label>
           <label className="field">
+            <span>Gènere literari</span>
+            <input list="archive-genre-options" maxLength={120} value={genre} onChange={event=>setGenre(event.target.value)} placeholder="Sense classificar"/>
+            <datalist id="archive-genre-options">{genres.map(g=><option key={g} value={g}/>)}</datalist>
+          </label>
+          {subjects.length>0?<div className="genre-suggestions"><span>Temes de l’EPUB (suggeriments)</span><div className="chip-list">{subjects.map(subject=><button type="button" className="check-chip" key={subject} onClick={()=>setGenre(subject)}>{subject}</button>)}</div></div>:book.fileBlob.size>0&&<button className="text-button" type="button" disabled={metadataBusy} onClick={()=>void readSubjects()}>{metadataBusy?'Llegint metadades…':'Consulta els temes de l’EPUB'}</button>}
+          <label className="field">
             <span>Etiquetes separades per comes</span>
             <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="novel·la, pendent, història" />
           </label>
           <fieldset className="field-group">
-            <legend>Col·leccions</legend>
+            <legend>Estanteries personals</legend>
             <div className="chip-list">
-              {collections.length === 0 ? <p className="muted">Encara no hi ha cap col·lecció.</p> : null}
+              {collections.length === 0 ? <p className="muted">Encara no hi ha cap estanteria.</p> : null}
               {collections.map((collection) => (
                 <label key={collection.id} className={`check-chip${collectionIds.includes(collection.id) ? ' is-selected' : ''}`}>
                   <input
@@ -147,7 +166,7 @@ export function BookEditorModal({ book, collections, open, onClose, onSaved }: B
                 value={newCollection}
                 maxLength={150}
                 onChange={(event) => setNewCollection(event.target.value)}
-                placeholder="Nom de la col·lecció"
+                placeholder="Nom de l’estanteria"
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     event.preventDefault();

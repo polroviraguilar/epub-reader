@@ -26,7 +26,7 @@ export function BookCover({ blob, title, className = '' }: BookCoverProps) {
   const palette = Array.from(title).reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 4;
   return (
     <div className={`book-cover book-cover--placeholder cover-palette-${palette} ${className}`} aria-label={`Sense portada: ${title}`}>
-      <span className="cover-rule"/><span className="cover-edition">FOLIO / EPUB</span><strong>{title}</strong><span className="cover-ornament" aria-hidden="true"/>
+      <span className="cover-rule"/><span className="cover-edition">THE ARCHIVE</span><strong>{title}</strong><span className="cover-ornament" aria-hidden="true"/>
     </div>
   );
 }

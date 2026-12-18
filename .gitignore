@@ -14,7 +14,11 @@ dist/
 *.tsbuildinfo
 .wrangler/
 
-# Personal exports and downloaded project archives must stay outside Git.
+# Personal exports and downloaded project archives
 *.zip
 *.rar
 *.7z
+
+# Private database exports
+*.sql
+!worker/migrations/*.sql

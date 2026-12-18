@@ -19,7 +19,7 @@ const messages: Record<string,string> = {
   drive_reauthorize:'Cal renovar l’autorització de Google Drive. Torna a iniciar sessió amb Google.',
   drive_denied:'Google Drive ha denegat l’operació. Comprova els permisos o l’espai disponible.',
   drive_busy:'Google Drive ha limitat temporalment les peticions. Ho tornarem a provar.',
-  drive_folder_missing:'La carpeta de Folio no està disponible a Drive. No s’ha modificat cap llibre local.',
+  drive_folder_missing:'La carpeta de The Archive no està disponible a Drive. No s’ha modificat cap llibre local.',
   drive_file_missing:'El fitxer no està disponible a Google Drive. La còpia local es conserva si existeix.',
   drive_file_mismatch:'El fitxer de Drive no coincideix amb el catàleg. No s’ha sobreescrit la còpia local.',
   file_mismatch:'El fitxer no coincideix amb el seu identificador. No s’ha sincronitzat.',

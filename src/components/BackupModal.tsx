@@ -91,11 +91,11 @@ export function BackupModal({ open, onClose, onMessage }: BackupModalProps) {
   return (
     <Modal open={open} title={result?'Resultat de la importació':p?'Revisa la còpia':'Còpies i emmagatzematge'} onClose={close} wide={Boolean(p||result)}
       footer={p?<><button className="button button--ghost" disabled={busy} onClick={reset}>Cancel·la</button><button className="button button--primary" disabled={busy||insufficient} onClick={()=>void confirmImport()}>Confirma la importació</button></>:result?<button className="button button--primary" onClick={close}>Tanca i reprèn la sincronització</button>:undefined}>
-      {busy&&<div className="folio-migration-progress" role="status"><div className="spinner"/><div><strong>{operation}</strong>{progress&&<><small>{progress.title} · {progress.done} de {progress.total}</small><progress max={Math.max(1,progress.total)} value={progress.done}/></>}</div></div>}
-      {error&&<div className="folio-migration-message is-error" role="alert"><Icon name="warning"/><div><strong>No s’ha completat l’operació</strong><p>{error}</p></div></div>}
+      {busy&&<div className="archive-migration-progress" role="status"><div className="spinner"/><div><strong>{operation}</strong>{progress&&<><small>{progress.title} · {progress.done} de {progress.total}</small><progress max={Math.max(1,progress.total)} value={progress.done}/></>}</div></div>}
+      {error&&<div className="archive-migration-message is-error" role="alert"><Icon name="warning"/><div><strong>No s’ha completat l’operació</strong><p>{error}</p></div></div>}
       {result?<>
-        <div className="folio-migration-message is-success"><Icon name="check" size={24}/><div><strong>Biblioteca local actualitzada</strong><p>Els llibres verificats i les dades s’han integrat. Aquest resultat encara no certifica que hagin pujat al núvol.</p></div></div>
-        <div className="folio-migration-metrics">
+        <div className="archive-migration-message is-success"><Icon name="check" size={24}/><div><strong>Biblioteca local actualitzada</strong><p>Els llibres verificats i les dades s’han integrat. Aquest resultat encara no certifica que hagin pujat al núvol.</p></div></div>
+        <div className="archive-migration-metrics">
           <div><strong>{result.importedBooks}</strong><span>Llibres nous</span></div>
           <div><strong>{result.duplicateBooks}</strong><span>Llibres existents</span></div>
           <div><strong>{result.recoveredFiles}</strong><span>EPUB descarregats de la còpia</span></div>
@@ -105,11 +105,11 @@ export function BackupModal({ open, onClose, onMessage }: BackupModalProps) {
         </div>
         {result.repairedFiles>0&&<p className="help-text">{result.repairedFiles} fitxers locals reparats amb els EPUB verificats de la còpia.</p>}
         <p className="help-text">{result.updatedPositions} llibres existents amb posicions actualitzades · {result.preservedPositions} amb alguna posició local més recent conservada.</p>
-        <div className="folio-migration-totals"><strong>Biblioteca resultant</strong><span>{result.totalBooks} llibres · {result.totalCollections} col·leccions · {result.totalSessions} sessions · {formatDuration(result.totalReadingMs)} de lectura</span><small>{result.preferencesImported?'Preferències de la còpia restaurades localment.':'Preferències actuals conservades.'}</small></div>
+        <div className="archive-migration-totals"><strong>Biblioteca resultant</strong><span>{result.totalBooks} llibres · {result.totalCollections} col·leccions · {result.totalSessions} sessions · {formatDuration(result.totalReadingMs)} de lectura</span><small>{result.preferencesImported?'Preferències de la còpia restaurades localment.':'Preferències actuals conservades.'}</small></div>
         <p className="help-text">Es manté la sincronització en pausa mentre aquesta finestra és oberta. Per revisar la biblioteca abans de pujar-la, continua sense connexió i tanca aquesta finestra.</p>
       </>:p?<>
-        <div className="folio-migration-file"><Icon name="check" size={24}/><div><strong>{fileName}</strong><small>Exportada el {formatDate(p.exportedAt)} · EPUB verificats per SHA-256</small></div></div>
-        <div className="folio-migration-metrics">
+        <div className="archive-migration-file"><Icon name="check" size={24}/><div><strong>{fileName}</strong><small>Exportada el {formatDate(p.exportedAt)} · EPUB verificats per SHA-256</small></div></div>
+        <div className="archive-migration-metrics">
           <div><strong>{p.bookCount}</strong><span>Llibres a la còpia</span></div>
           <div><strong>{p.newBooks}</strong><span>Llibres nous previstos</span></div>
           <div><strong>{p.duplicateBooks}</strong><span>Coincidències per hash</span></div>
@@ -118,14 +118,14 @@ export function BackupModal({ open, onClose, onMessage }: BackupModalProps) {
           <div><strong>{p.sessionCount}</strong><span>Sessions a la còpia</span></div>
         </div>
         <p className="help-text">Lectura registrada a la còpia: {formatDuration(p.readingMs)}.</p>
-        {p.damagedCopies>0&&<div className="folio-migration-warning">{p.damagedCopies} còpies locals no coincideixen amb el hash. Es repararan amb els fitxers verificats del ZIP.</div>}
-        <div className="folio-migration-totals"><strong>Espai addicional estimat: {formatBytes(p.bytesToStore)}</strong><small>{storage?.quota?`${formatBytes(Math.max(0,storage.quota-storage.usage))} disponibles segons el navegador.`:'No es pot estimar la capacitat disponible.'}</small></div>
-        {insufficient&&<p className="folio-migration-warning" role="alert">No sembla haver-hi prou espai. Allibera espai abans d’importar; no esborris la biblioteca actual.</p>}
-        {p.oversized.length>0&&<div className="folio-migration-warning"><strong>{p.oversized.length} EPUB superen 20 MiB.</strong><p>Es conservaran localment però no es pujaran al núvol: {p.oversized.slice(0,5).join(', ')}{p.oversized.length>5?'…':''}.</p></div>}
-        {p.legacyOrganizationWarnings.length>0&&<div className="folio-migration-warning">Hi ha {p.legacyOrganizationWarnings.length} registres antics fora dels límits del núvol. Les dades locals noves es conserven; alguns camps no es podran sincronitzar.</div>}
-        {p.localOnlySessions>0&&<div className="folio-migration-warning">{p.localOnlySessions} sessions tenen dates o durades fora del contracte del servidor. Es conservaran localment.</div>}
-        {p.readingConflicts.length>0&&<details className="folio-migration-conflicts"><summary>{p.readingConflicts.length} llibres amb posicions diferents</summary><div>{p.readingConflicts.map((c,i)=><div className="folio-migration-conflict-row" key={i}><strong>{c.title}</strong><span>V3: {Math.round(c.local*100)}% · còpia: {Math.round(c.backup*100)}%</span><small>{c.winner==='backup'?'Posició de la còpia més recent':'Es conserva la posició V3'}</small></div>)}</div></details>}
-        {p.hasPreferences&&<label className="folio-migration-option"><input type="checkbox" checked={restorePreferences} disabled={busy} onChange={e=>setRestorePreferences(e.target.checked)}/><span><strong>Restaura també les preferències de la còpia</strong><small>Inclou aparença, dreceres i veu. Només afecta aquest dispositiu. Per defecte es conserva la configuració V3 actual.</small></span></label>}
+        {p.damagedCopies>0&&<div className="archive-migration-warning">{p.damagedCopies} còpies locals no coincideixen amb el hash. Es repararan amb els fitxers verificats del ZIP.</div>}
+        <div className="archive-migration-totals"><strong>Espai addicional estimat: {formatBytes(p.bytesToStore)}</strong><small>{storage?.quota?`${formatBytes(Math.max(0,storage.quota-storage.usage))} disponibles segons el navegador.`:'No es pot estimar la capacitat disponible.'}</small></div>
+        {insufficient&&<p className="archive-migration-warning" role="alert">No sembla haver-hi prou espai. Allibera espai abans d’importar; no esborris la biblioteca actual.</p>}
+        {p.oversized.length>0&&<div className="archive-migration-warning"><strong>{p.oversized.length} EPUB superen 20 MiB.</strong><p>Es conservaran localment però no es pujaran al núvol: {p.oversized.slice(0,5).join(', ')}{p.oversized.length>5?'…':''}.</p></div>}
+        {p.legacyOrganizationWarnings.length>0&&<div className="archive-migration-warning">Hi ha {p.legacyOrganizationWarnings.length} registres antics fora dels límits del núvol. Les dades locals noves es conserven; alguns camps no es podran sincronitzar.</div>}
+        {p.localOnlySessions>0&&<div className="archive-migration-warning">{p.localOnlySessions} sessions tenen dates o durades fora del contracte del servidor. Es conservaran localment.</div>}
+        {p.readingConflicts.length>0&&<details className="archive-migration-conflicts"><summary>{p.readingConflicts.length} llibres amb posicions diferents</summary><div>{p.readingConflicts.map((c,i)=><div className="archive-migration-conflict-row" key={i}><strong>{c.title}</strong><span>Actual: {Math.round(c.local*100)}% · còpia: {Math.round(c.backup*100)}%</span><small>{c.winner==='backup'?'Posició de la còpia més recent':'Es conserva la posició actual'}</small></div>)}</div></details>}
+        {p.hasPreferences&&<label className="archive-migration-option"><input type="checkbox" checked={restorePreferences} disabled={busy} onChange={e=>setRestorePreferences(e.target.checked)}/><span><strong>Restaura també les preferències de la còpia</strong><small>Inclou aparença, dreceres i veu. Només afecta aquest dispositiu. Per defecte es conserva la configuració actual.</small></span></label>}
         <p className="help-text">No s’ha importat res encara. Es conserven les metadades actuals dels duplicats i prevalen les posicions més recents. Els recomptes es recalculen en confirmar. Conserva una còpia de V3 abans de continuar.</p>
       </>:<>
         <div className="backup-grid">

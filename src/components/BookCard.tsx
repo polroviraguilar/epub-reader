@@ -48,7 +48,7 @@ export function BookCard({ book, downloading, onDownload, onOpen, onToggleFavori
           </div>
         </div>
         <div className="card-status"><span className={`status-pill status-pill--${book.status}`}>{statusLabel(book.status)}</span>{book.favorite && <Icon name="heart-filled" size={13} className="card-favorite"/>}</div>
-        <span className="folio-offline-label"><Icon name={book.fileBlob.size?'check':'download'} size={13}/>{downloading?'Descarregant…':book.fileBlob.size?'Disponible offline':'Al núvol'}</span>
+        <span className="archive-offline-label"><Icon name={book.fileBlob.size?'check':'download'} size={13}/>{downloading?'Descarregant…':book.fileBlob.size?'Disponible offline':'Al núvol'}</span>
         {book.status === 'reading' && <ProgressBar value={book.progress} label={`${percentage}%`} compact/>}
       </div>
     </article>

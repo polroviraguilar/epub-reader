@@ -1,9 +1,11 @@
 import { startCloudSync, requestCloudSync } from './cloud/useLibrarySync';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LibraryPage } from './components/LibraryPage';
 import { BookAccess } from './components/BookAccess';
 import { StatsPage } from './components/StatsPage';
 import { ToastHost } from './components/ToastHost';
+import {BookJourney,type JourneyBook} from './components/BookJourney';
+import {keepJourney,shouldAnimateJourney} from './utils/journey';
 import type { ToastMessage } from './types';
 import { createId } from './utils/id';
 
@@ -20,6 +22,8 @@ export default function App() {
   const initialRoute = routeFromHash();
   const [screen, setScreen] = useState<Screen>(initialRoute.screen);
   const [bookId, setBookId] = useState<string | undefined>(initialRoute.bookId);
+  const journeyFocus=useRef<HTMLElement|null>(null);
+  const [journey,setJourney] = useState<JourneyBook|null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   useEffect(() => {
@@ -37,6 +41,7 @@ export default function App() {
       const route = routeFromHash();
       setScreen(route.screen);
       setBookId(route.bookId);
+      setJourney(current=>keepJourney(current,route.bookId));
     };
     window.addEventListener('hashchange', handler);
     return () => window.removeEventListener('hashchange', handler);
@@ -53,8 +58,20 @@ export default function App() {
   useEffect(startCloudSync, []);
   useEffect(() => { requestCloudSync(); }, [screen, bookId]);
 
-  const openBook = (id: string) => {
+  const enterBook = useCallback((id:string) => {
     window.location.hash = `#/book/${encodeURIComponent(id)}`;
+  },[]);
+  const finishJourney=useCallback(()=>{journeyFocus.current=null;setJourney(null);},[]);
+  const cancelJourney=useCallback(()=>{
+    const previous=journeyFocus.current;journeyFocus.current=null;setJourney(null);
+    if(previous?.isConnected)requestAnimationFrame(()=>previous.focus({preventScroll:true}));
+  },[]);
+  const openBook = (id:string,book?:JourneyBook) => {
+    if(journey)return;
+    if(book&&shouldAnimateJourney(true,window.matchMedia('(prefers-reduced-motion: reduce)').matches)){
+      journeyFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+      setJourney({id,title:book.title,author:book.author,coverBlob:book.coverBlob});
+    }else enterBook(id);
   };
 
   const openStats = () => {
@@ -67,6 +84,7 @@ export default function App() {
 
   return (
     <>
+      <div className="archive-route" inert={!!journey}>
       {bookId ? (
         <BookAccess key={bookId} bookId={bookId} onBack={backToLibrary} addToast={addToast} />
       ) : screen === 'stats' ? (
@@ -74,6 +92,8 @@ export default function App() {
       ) : (
         <LibraryPage onOpenBook={openBook} onOpenStats={openStats} addToast={addToast} />
       )}
+      </div>
+      {journey&&<BookJourney key={journey.id} book={journey} onEnter={enterBook} onFinish={finishJourney} onCancel={cancelJourney}/>}
       <ToastHost
         toasts={toasts}
         onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))}

@@ -50,6 +50,7 @@ export async function importEpubFiles(
         coverBlob: metadata.coverBlob,
         title: metadata.title,
         author: metadata.author,
+        subjects:metadata.subjects,description:metadata.description,
         importedAt: Date.now(),
         progress: 0,
         status: 'not-started',

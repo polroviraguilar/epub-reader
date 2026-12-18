@@ -91,7 +91,7 @@ async function folder(env,sub,token) {
   const id=row.folder_id;
   let info=await fileInfo(id,token);
   if(!info) {
-    const r=await driveFetch(`${DRIVE}?fields=${FIELDS}`,token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,name:'Folio - Biblioteca EPUB',mimeType:'application/vnd.google-apps.folder',appProperties:{folioKind:'library'}})});
+    const r=await driveFetch(`${DRIVE}?fields=${FIELDS}`,token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,name:'The Archive - Biblioteca EPUB',mimeType:'application/vnd.google-apps.folder',appProperties:{folioKind:'library'}})});
     if(r.status===409) info=await fileInfo(id,token); else { if(!r.ok) driveError(r); info=await r.json(); }
   }
   if(!info||info.id!==id||info.trashed||info.mimeType!=='application/vnd.google-apps.folder'||info.appProperties?.folioKind!=='library') bad('drive_folder_missing',409);

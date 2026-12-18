@@ -61,12 +61,12 @@ export async function mergeOrganization(events:OrganizationEvent[],stillAuthoriz
     if(!stillAuthorized())throw new Error('Session changed');
   });
 }
-type BookPatch=Partial<Pick<BookRecord,'title'|'author'|'coverBlob'|'favorite'|'tags'|'collectionIds'|'bookmarkCfi'>>;
+type BookPatch=Partial<Pick<BookRecord,'title'|'author'|'coverBlob'|'favorite'|'tags'|'collectionIds'|'bookmarkCfi'|'genre'|'subjects'|'description'>>;
 async function edit(bookId:string,build:(book:BookRecord)=>BookPatch):Promise<void>{
   await db.transaction('rw',[db.books,db.organization,db.collections],async()=>{
     const book=await db.books.get(bookId);if(!book)throw new Error('No s’ha trobat el llibre.');
     const patch=build(book);
-    const fields:[keyof BookPatch,BookOrganizationField][]=[['favorite','favorite'],['tags','tags'],['collectionIds','membership'],['bookmarkCfi','bookmark']];
+    const fields:[keyof BookPatch,BookOrganizationField][]=[['genre','genre'],['favorite','favorite'],['tags','tags'],['collectionIds','membership'],['bookmarkCfi','bookmark']];
     for(const [property,field] of fields){
       if(!(property in patch))continue;
       let value=patch[property] as OrganizationValue|undefined;
@@ -125,4 +125,48 @@ export async function deleteOrganizationCollection(id:string):Promise<void>{
     for(const book of books)await db.books.update(book.id,{collectionIds:book.collectionIds.filter(x=>x!==id)});
   });
   changed();
+}
+
+// Bulk shelf assignment is atomic and only changes membership. A book can
+// appear on many shelves while preserving its original EPUB and progress.
+export async function saveShelfMembers(id:string,selectedIds:string[],initialIds:string[]=[]):Promise<void>{
+  const selected=new Set(selectedIds),initial=new Set(initialIds);
+  await db.transaction('rw',[db.books,db.collections,db.organization],async()=>{
+    if(!await db.collections.get(id))throw new Error('L’estanteria ja no existeix.');
+    for(const book of await db.books.toArray()){
+      const has=book.collectionIds.includes(id),want=selected.has(book.id);
+      if(has===want||initial.has(book.id)===want)continue;
+      const collectionIds=want?[...book.collectionIds,id]:book.collectionIds.filter(x=>x!==id);
+      await recordAction(bookKey(book.hash,'membership'),collectionIds);
+      await db.books.update(book.id,{collectionIds});
+    }
+  });
+  changed();
+}
+export async function assignGenre(bookIds:string[],genre:string):Promise<void>{
+  const clean=genre.trim(), value=clean||null;
+  await db.transaction('rw',[db.books,db.organization],async()=>{
+    for(const id of new Set(bookIds)){
+      const book=await db.books.get(id);
+      if(!book||(book.genre??'')===clean)continue;
+      await recordAction(bookKey(book.hash,'genre'),value);
+      await db.books.update(id,{genre:clean||undefined});
+    }
+  });
+  changed();
+}
+export async function createShelfWithBooks(name:string,selectedIds:string[]):Promise<string>{
+  const id=createId('collection'),clean=name.trim(),createdAt=Date.now();
+  await db.transaction('rw',[db.books,db.collections,db.organization],async()=>{
+    if(await db.collections.filter(c=>c.name.toLocaleLowerCase('ca')===clean.toLocaleLowerCase('ca')).first())throw new Error('Ja existeix una estanteria amb aquest nom.');
+    await recordAction(collectionKey(id),{name:clean,createdAt});
+    await db.collections.add({id,name:clean,createdAt});
+    for(const bookId of new Set(selectedIds)){
+      const book=await db.books.get(bookId);if(!book)continue;
+      const collectionIds=[...book.collectionIds,id];
+      await recordAction(bookKey(book.hash,'membership'),collectionIds);
+      await db.books.update(bookId,{collectionIds});
+    }
+  });
+  changed();return id;
 }

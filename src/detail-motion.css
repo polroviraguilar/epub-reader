@@ -1,0 +1,112 @@
+/* Fase 12 · Revisió 05: one reversible book-detail choreography.
+   All animations share the same duration, with no delay. BookDetails reverses
+   these CSSAnimation instances together from the real current playhead.
+   The separate book-journey reader entry retains its original animations. */
+.volume-backdrop{--detail-volume-duration:1280ms;animation:detail-volume-backdrop var(--detail-volume-duration) linear both}
+.modal-card--volume>.modal-header{
+  animation:detail-volume-controls var(--detail-volume-duration) linear both
+}
+.open-volume{
+  --detail-leaf-end:-180deg;
+  animation:detail-volume-pose var(--detail-volume-duration) linear both
+}
+.open-volume .volume-spread{
+  animation:detail-volume-spread var(--detail-volume-duration) linear both
+}
+.open-volume .book-turn-cover{
+  animation:detail-volume-cover var(--detail-volume-duration) linear both
+}
+/* Back-face culling alone is insufficient during an overlapping 3D transition,
+   especially in Firefox. Explicit visibility prevents a late front-cover flash.
+   The actual printed cover can only be visible in the closed/cover-turn phase. */
+.open-volume .turn-cover-front{
+  animation:detail-volume-front var(--detail-volume-duration) linear both
+}
+.open-volume .book-turn-sheet.sheet-first{
+  animation:detail-volume-first-leaf var(--detail-volume-duration) linear both
+}
+.open-volume .book-turn-sheet.sheet-last{
+  animation:detail-volume-last-leaf var(--detail-volume-duration) linear both
+}
+/* The cover illustrated within the catalogue page is real metadata, but it
+   must not appear through the decorative turning sheets. Its layout remains
+   stable and it becomes visible only after the final leaf settles. */
+.open-volume .volume-title-content,
+.open-volume .volume-data-scroll,
+.open-volume .volume-pagehead,
+.open-volume .volume-pagefoot{
+  animation:detail-volume-content var(--detail-volume-duration) linear both
+}
+.open-volume[aria-busy=true] .volume-spread{pointer-events:none}
+@keyframes detail-volume-backdrop{
+  0%{opacity:0}
+  19%,100%{opacity:1}
+}
+@keyframes detail-volume-controls{
+  0%,86%{opacity:0;transform:translateY(-5px);visibility:hidden}
+  86.01%{opacity:0;transform:translateY(-5px);visibility:visible}
+  100%{opacity:1;transform:none;visibility:visible}
+}
+@keyframes detail-volume-pose{
+  0%{transform:translateX(-25%) translateY(28px) scale(.43) rotateX(10deg);opacity:0;animation-timing-function:cubic-bezier(.15,.7,.2,1)}
+  17%{transform:translateX(-25%) scale(.81) rotateX(2deg);opacity:1;animation-timing-function:cubic-bezier(.22,.6,.35,1)}
+  45%{transform:translateX(0) scale(.99) rotateX(0);opacity:1}
+  65%,100%{transform:none;opacity:1}
+}
+@keyframes detail-volume-spread{
+  0%,17%{clip-path:inset(-50px -50px -80px 50%)}
+  44%,100%{clip-path:inset(-60px -60px -80px -60px)}
+}
+/* 17–44%: cover only. No leaf starts before 45%. */
+@keyframes detail-volume-cover{
+  0%,17%{transform:rotateY(0);opacity:1;visibility:visible}
+  31%{transform:rotateY(-91deg);opacity:1;visibility:visible}
+  41%{transform:rotateY(var(--detail-leaf-end));opacity:.98;visibility:visible}
+  44%,100%{transform:rotateY(var(--detail-leaf-end));opacity:0;visibility:hidden}
+}
+@keyframes detail-volume-front{
+  0%,30.99%{visibility:visible;opacity:1}
+  31%,100%{visibility:hidden;opacity:0}
+}
+/* Both leaves are plain paper; no cover or cover metadata overlaps them. */
+@keyframes detail-volume-first-leaf{
+  0%,45%{transform:rotateY(0);opacity:1;visibility:visible}
+  58%{transform:rotateY(-93deg);opacity:1;visibility:visible}
+  69%{transform:rotateY(var(--detail-leaf-end));opacity:1;visibility:visible}
+  71%,100%{transform:rotateY(var(--detail-leaf-end));opacity:0;visibility:hidden}
+}
+@keyframes detail-volume-last-leaf{
+  0%,58%{transform:rotateY(0);opacity:1;visibility:visible}
+  71%{transform:rotateY(-93deg);opacity:1;visibility:visible}
+  84%{transform:rotateY(var(--detail-leaf-end));opacity:1;visibility:visible}
+  86%,100%{transform:rotateY(var(--detail-leaf-end));opacity:0;visibility:hidden}
+}
+@keyframes detail-volume-content{
+  0%,86.99%{opacity:0;visibility:hidden}
+  87%{opacity:0;visibility:visible}
+  100%{opacity:1;visibility:visible}
+}
+@media(max-width:760px){
+  .open-volume{--detail-leaf-end:-125deg;animation-name:detail-volume-mobile-pose}
+  .open-volume .volume-spread{animation-name:detail-volume-mobile-spread}
+  .open-volume .book-turn-cover{animation-name:detail-volume-cover}
+  .open-volume .book-turn-sheet.sheet-first{animation-name:detail-volume-first-leaf}
+  .open-volume .book-turn-sheet.sheet-last{animation-name:detail-volume-last-leaf}
+  @keyframes detail-volume-mobile-pose{
+    0%{transform:translateY(25px) scale(.54);opacity:0;animation-timing-function:cubic-bezier(.15,.7,.2,1)}
+    19%{transform:scale(.84);opacity:1}
+    55%,100%{transform:none;opacity:1}
+  }
+  @keyframes detail-volume-mobile-spread{
+    0%,100%{clip-path:none}
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .volume-backdrop,.open-volume,.open-volume .volume-spread,
+  .modal-card--volume>.modal-header,
+  .open-volume .volume-title-content,.open-volume .volume-data-scroll,
+  .open-volume .volume-pagehead,.open-volume .volume-pagefoot{
+    animation:none!important;opacity:1;visibility:visible;transform:none;clip-path:none
+  }
+  .open-volume .book-opening-leaves{display:none!important}
+}

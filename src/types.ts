@@ -38,6 +38,11 @@ export interface BookRecord {
   favorite: boolean;
   collectionIds: string[];
   tags: string[];
+  /** Primary literary classification; independent from user shelves. */
+  genre?: string;
+  /** Optional metadata from the actual EPUB; suggestions are never a genre assignment. */
+  subjects?: string[];
+  description?: string;
   startedAt?: number;
   finishedAt?: number;
   narrationPosition?: NarrationPosition;

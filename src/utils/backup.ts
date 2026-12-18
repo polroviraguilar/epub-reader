@@ -226,6 +226,8 @@ export async function applyPreparedBackup(prepared:PreparedBackup,options:{resto
         if(!duplicate.fileBlob.size){patch.fileBlob=fileBlob;patch.fileSize=fileBlob.size;summary.recoveredFiles++;}
         else if(prepared.repairHashes.has(backupHash)||duplicate.fileBlob.size!==fileBlob.size){patch.fileBlob=fileBlob;patch.fileSize=fileBlob.size;summary.repairedFiles++;}
         if(!duplicate.coverBlob&&coverBlob)patch.coverBlob=coverBlob;
+        if(!duplicate.description&&incoming.description)patch.description=incoming.description;
+        if(!duplicate.subjects?.length&&incoming.subjects?.length)patch.subjects=incoming.subjects;
         if(!duplicate.locations&&incoming.locations)patch.locations=incoming.locations;
         if(!duplicate.readingSpeedWpm&&incoming.readingSpeedWpm)patch.readingSpeedWpm=incoming.readingSpeedWpm;
         if(Object.keys(readingPatch).length)summary.updatedPositions++;

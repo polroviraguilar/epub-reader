@@ -46,7 +46,7 @@ function validateBook(raw:unknown,index:number):BackupBook {
     typeof raw.fileName!=='string'||!raw.fileName||typeof raw.title!=='string'||!raw.title.trim()||typeof raw.author!=='string'||!time(raw.fileSize)||raw.fileSize===0||!time(raw.importedAt)||
     !numberRange(raw.progress,0,1)||!['not-started','reading','finished'].includes(String(raw.status))||typeof raw.favorite!=='boolean'||
     !Array.isArray(raw.collectionIds)||!raw.collectionIds.every(id)||!Array.isArray(raw.tags)||!raw.tags.every(t=>typeof t==='string')||
-    !validCfi(raw.currentCfi)||!validCfi(raw.bookmarkCfi)||!optionalTime(raw.lastReadAt)||!optionalTime(raw.startedAt)||!optionalTime(raw.finishedAt)||
+    (raw.genre!==undefined&&(!text(raw.genre,120)||!raw.genre.trim()||raw.genre.trim()!==raw.genre))||!validCfi(raw.currentCfi)||!validCfi(raw.bookmarkCfi)||!optionalTime(raw.lastReadAt)||!optionalTime(raw.startedAt)||!optionalTime(raw.finishedAt)||
     (raw.locations!==undefined&&typeof raw.locations!=='string')||(raw.readingSpeedWpm!==undefined&&!numberRange(raw.readingSpeedWpm,0,10000))||
     (raw.positionStamp!==undefined&&!validStamp(raw.positionStamp))||(raw.narrationStamp!==undefined&&!validStamp(raw.narrationStamp))||
     (raw.narrationPosition!==undefined&&!object(raw.narrationPosition)))fail(`${label}: metadades o progrés no vàlids.`);
@@ -57,7 +57,7 @@ function validateBook(raw:unknown,index:number):BackupBook {
     title:raw.title as string,author:raw.author as string,importedAt:raw.importedAt as number,
     progress:raw.progress as number,status:raw.status as BookRecord['status'],favorite:raw.favorite as boolean,
     collectionIds:Array.from(new Set(raw.collectionIds as string[])),tags:Array.from(new Set(raw.tags as string[])),
-    currentCfi:raw.currentCfi as string|undefined,bookmarkCfi:raw.bookmarkCfi as string|undefined,lastReadAt:raw.lastReadAt as number|undefined,
+    genre:raw.genre as string|undefined,subjects:Array.isArray(raw.subjects)?raw.subjects.filter(s=>text(s,120)&&s.trim()).slice(0,16) as string[]:undefined,description:typeof raw.description==='string'?raw.description.slice(0,3000):undefined,currentCfi:raw.currentCfi as string|undefined,bookmarkCfi:raw.bookmarkCfi as string|undefined,lastReadAt:raw.lastReadAt as number|undefined,
     startedAt:raw.startedAt as number|undefined,finishedAt:raw.finishedAt as number|undefined,locations:raw.locations as string|undefined,
     readingSpeedWpm:raw.readingSpeedWpm as number|undefined,narrationPosition:raw.narrationPosition as BookRecord['narrationPosition'],
     positionStamp:raw.positionStamp as BookRecord['positionStamp'],narrationStamp:raw.narrationStamp as BookRecord['narrationStamp'],
@@ -78,7 +78,7 @@ function validateBook(raw:unknown,index:number):BackupBook {
 }
 
 export function validLegacyOrganization(b:BackupBook):boolean{
-  return ([['tags',b.tags],['membership',b.collectionIds],['bookmark',b.bookmarkCfi??null]] as const).every(([field,value])=>
+  return ([['genre',b.genre??null],['tags',b.tags],['membership',b.collectionIds],['bookmark',b.bookmarkCfi??null]] as const).every(([field,value])=>
     validOrganizationEvent({key:bookKey(b.hash,field),id:'legacy',at:0,value}));
 }
 
@@ -126,7 +126,7 @@ function validateSettings(raw:unknown):AppSettings{
   return settings;
 }
 export function parseBackupManifest(value:unknown):BackupManifest {
-  if(!object(value)||value.format!=='lector-epub-local-backup'||value.version!==1)fail('El format de la còpia no és compatible. Selecciona un ZIP complet exportat des de Folio o el lector V2.');
+  if(!object(value)||value.format!=='lector-epub-local-backup'||value.version!==1)fail('El format de la còpia no és compatible. Selecciona un ZIP complet exportat des de The Archive o una versió anterior del lector.');
   if(!Array.isArray(value.books)||!time(value.exportedAt))fail('La còpia no conté un manifest vàlid.');
   const books=value.books.map(validateBook);unique(books,b=>b.id,'identificadors de llibre');unique(books,b=>b.hash,'hashos de llibre');
   unique(books.flatMap(b=>[b.epubPath,...(b.coverPath?[b.coverPath]:[])]),p=>p,'fitxers de llibre');

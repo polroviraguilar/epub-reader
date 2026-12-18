@@ -1,3 +1,4 @@
+import {ArchiveMark} from './ArchiveBrand';
 import { useEffect, useState } from 'react';
 import { holdProgress, PROGRESS_CHANGED_EVENT, progressErrorMessage, syncBookProgress } from '../cloud/progress';
 import { CLOUD_AUTH_EVENT, hasCloudSession } from '../cloud/auth';
@@ -64,5 +65,5 @@ export function BookAccess(props:Props) {
     };
   },[state,props.bookId,props.addToast]);
   if(state==='ready')return <ReaderPage {...props} remoteAhead={remoteAhead}/>;
-  return <main className="folio-download-screen" role="status"><div className="folio-download-box"><span className="folio-mark" aria-hidden="true"><i/><i/><i/></span><p className="eyebrow">FOLIO · LECTURA</p>{state==='loading'?<><div className="folio-download-spinner"/><h1>Preparant el llibre.</h1><p>Si encara no és al dispositiu, es descarregarà des del núvol.</p></>:<><h1>No s’ha pogut obrir.</h1><p>{error}</p><button className="button button--primary" onClick={()=>setAttempt(a=>a+1)}>Torna-ho a provar</button></>}<button className="button button--ghost" onClick={props.onBack}>Torna a la biblioteca</button></div></main>;
+  return <main className="archive-download-screen" role="status"><div className="archive-download-box"><ArchiveMark/><p className="eyebrow">THE ARCHIVE · LECTURA</p>{state==='loading'?<><div className="archive-download-spinner"/><h1>Preparant el llibre.</h1><p>Si encara no és al dispositiu, es descarregarà des del núvol.</p></>:<><h1>No s’ha pogut obrir.</h1><p>{error}</p><button className="button button--primary" onClick={()=>setAttempt(a=>a+1)}>Torna-ho a provar</button></>}<button className="button button--ghost" onClick={props.onBack}>Torna a la biblioteca</button></div></main>;
 }

@@ -96,3 +96,23 @@ test('migration pauses new passes, waits for an in-flight pass and resumes once'
  f.c.refresh();assert.equal(f.calls(),1);hold.release();assert.equal(f.calls(),2);
  hold.release();assert.equal(f.calls(),2);await f.complete(ready);f.c.stop();
 });
+
+test('local Archive candidate activates after complete precache, fetches current shell, falls back offline, preserves unrelated caches',async()=>{
+ const vm=await import('node:vm');
+ const scope='http://127.0.0.1:4174/',prefix='lector-epub-v3:'+scope+':';
+ const events=new Map(),storage=new Map([[prefix+'old',new Map()],['another-project',new Map()]]);
+ let complete=false,skips=0,online=true,claimed=false;
+ const cacheFor=name=>{if(!storage.has(name))storage.set(name,new Map());const map=storage.get(name);return {addAll:async urls=>{for(const u of urls)map.set(u,'cached:'+u);complete=true;},match:async r=>map.get(typeof r==='string'?r:r.url)};};
+ const self={registration:{scope},clients:{claim:async()=>{claimed=true;}},skipWaiting:async()=>{assert.equal(complete,true);skips++;},addEventListener:(name,fn)=>events.set(name,fn)};
+ const caches={open:async name=>cacheFor(name),keys:async()=>[...storage.keys()],delete:async name=>storage.delete(name)};
+ const source=readFileSync(new URL('../../public/sw.js',import.meta.url),'utf8').replace('/*BUILD_VERSION*/ "dev"','"test"').replace('/*BUILD_FILES*/ []','["index.html","assets/app.js"]');
+ const fresh={ok:true,version:'4.0.2'};
+ vm.runInNewContext(source,{URL,self,caches,fetch:async()=>{if(!online)throw Error('offline');return fresh;}});
+ let wait;events.get('install')({waitUntil:p=>wait=p});await wait;assert.equal(skips,1);
+ events.get('activate')({waitUntil:p=>wait=p});await wait;assert.equal(claimed,true);assert.equal(storage.has(prefix+'old'),false);assert.equal(storage.has('another-project'),true);
+ function request(url,mode='cors',method='GET'){let response;events.get('fetch')({request:{url,method,mode},respondWith:p=>response=p});return response;}
+ assert.equal(await request(scope+'?rev=4.0.2','navigate'),fresh);
+ online=false;assert.equal(await request(scope,'navigate'),'cached:'+scope+'index.html');
+ assert.equal(await request(scope+'assets/app.js'),'cached:'+scope+'assets/app.js');
+ assert.equal(request(scope+'unknown.epub'),undefined);assert.equal(request(scope+'assets/app.js','cors','POST'),undefined);
+});
