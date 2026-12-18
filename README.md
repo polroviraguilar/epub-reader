@@ -5,7 +5,7 @@
   <p>An immersive personal digital library inspired by the timeless atmosphere of ancient libraries.</p>
   <p><a href="https://polroviraguilar.github.io/the-archive/"><strong>Open The Archive</strong></a></p>
   <p>
-    <img src="https://img.shields.io/badge/version-4.0.4-344b40?style=flat-square" alt="Version 4.0.4" />
+    <img src="https://img.shields.io/badge/version-4.0.5-344b40?style=flat-square" alt="Version 4.0.5" />
     <img src="https://img.shields.io/badge/PWA-installable-344b40?style=flat-square" alt="Installable PWA" />
     <img src="https://img.shields.io/badge/offline-reading-344b40?style=flat-square" alt="Offline reading" />
   </p>
